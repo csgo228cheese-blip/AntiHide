@@ -1,0 +1,190 @@
+package dev.serverdev.antihide.eval;
+
+import dev.serverdev.antihide.keys.Confidence;
+import dev.serverdev.antihide.keys.KeyCatalog;
+import dev.serverdev.antihide.keys.KeyType;
+import dev.serverdev.antihide.keys.ModCategory;
+import dev.serverdev.antihide.keys.ProbeKey;
+import dev.serverdev.antihide.probe.KeyObservation;
+import dev.serverdev.antihide.probe.SignalKind;
+import dev.serverdev.antihide.probe.passive.KnownPacks;
+import dev.serverdev.antihide.session.PackState;
+import dev.serverdev.antihide.session.SessionSnapshot;
+import org.junit.jupiter.api.Test;
+
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class ClientClassifierTest {
+
+    private static final ProbeKey METEOR = new ProbeKey("key.meteor-client.open-gui", "meteor-client",
+            "Meteor Client", KeyType.KEYBIND, ModCategory.HACK, Confidence.HIGH, true);
+    private static final ProbeKey METEOR_2 = new ProbeKey("key.category.meteor-client.meteor-client",
+            "meteor-client", "Meteor Client", KeyType.TRANSLATE, ModCategory.HACK, Confidence.HIGH, true);
+    private static final ProbeKey FREECAM = new ProbeKey("key.freecam.toggle", "freecam", "Freecam",
+            KeyType.KEYBIND, ModCategory.DISALLOWED, Confidence.HIGH, true);
+    private static final ProbeKey SODIUM = new ProbeKey("sodium.option_impact.low", "sodium", "Sodium",
+            KeyType.TRANSLATE, ModCategory.UTILITY, Confidence.HIGH, true);
+    private static final ProbeKey CONTROL = new ProbeKey("key.forward", "control", "Control",
+            KeyType.KEYBIND, ModCategory.INFO, Confidence.HIGH, false);
+
+    private static SessionSnapshot snapshot(Map<String, KeyObservation> observations, String brand,
+                                            Set<String> channels, List<String> modPacks, PackState pack) {
+        KnownPacks packs = KnownPacks.of(modPacks.stream()
+                .map(value -> {
+                    String[] parts = value.split(":", 2);
+                    return new KnownPacks.Pack(parts[0], parts.length > 1 ? parts[1] : "x", "1");
+                })
+                .toList());
+        return new SessionSnapshot(UUID.randomUUID(), "Steve", brand, channels, packs,
+                observations, pack, 0, 100, 1);
+    }
+
+    private static Map<String, KeyObservation> obs(KeyObservation... observations) {
+        Map<String, KeyObservation> map = new LinkedHashMap<>();
+        for (KeyObservation observation : observations) {
+            map.put(observation.key().id(), observation);
+        }
+        return map;
+    }
+
+    @Test
+    void meteorTwoSignalsIsConfirmedCheat() {
+        SessionSnapshot snapshot = snapshot(obs(
+                new KeyObservation(METEOR, SignalKind.RESOLVED, "Right Shift", 10)),
+                "fabric", Set.of("meteor-client:main", "fabric:registry"), List.of(), PackState.NOT_USED);
+
+        Classification result = ClientClassifier.classify(snapshot, KeyCatalog.builtIn());
+
+        assertEquals(ClientClass.CONFIRMED_CHEAT, result.clientClass());
+        assertTrue(result.mods().contains("meteor-client"));
+    }
+
+    @Test
+    void secondResolvedKeyIsASecondSignal() {
+        SessionSnapshot snapshot = snapshot(obs(
+                new KeyObservation(METEOR, SignalKind.RESOLVED, "Right Shift", 10),
+                new KeyObservation(METEOR_2, SignalKind.RESOLVED, "Meteor", 10)),
+                "fabric", Set.of("fabric:registry"), List.of(), PackState.NOT_USED);
+
+        assertEquals(ClientClass.CONFIRMED_CHEAT, ClientClassifier.classify(snapshot, KeyCatalog.builtIn()).clientClass());
+    }
+
+    @Test
+    void singleResolvedKeyIsLikelyModNotConfirmed() {
+        SessionSnapshot snapshot = snapshot(obs(
+                new KeyObservation(METEOR, SignalKind.RESOLVED, "Right Shift", 10)),
+                "fabric", Set.of("fabric:registry"), List.of(), PackState.NOT_USED);
+
+        Classification result = ClientClassifier.classify(snapshot, KeyCatalog.builtIn());
+
+        assertEquals(ClientClass.LIKELY_MOD, result.clientClass());
+        assertTrue(result.mods().contains("meteor-client"));
+    }
+
+    @Test
+    void freecamResolvedIsConfirmedMod() {
+        SessionSnapshot snapshot = snapshot(obs(
+                new KeyObservation(FREECAM, SignalKind.RESOLVED, "F", 10)),
+                "fabric", Set.of("fabric:registry"), List.of(), PackState.NOT_USED);
+
+        assertEquals(ClientClass.CONFIRMED_MOD, ClientClassifier.classify(snapshot, KeyCatalog.builtIn()).clientClass());
+    }
+
+    @Test
+    void utilityResolvedIsNotConfirmed() {
+        SessionSnapshot snapshot = snapshot(obs(
+                new KeyObservation(SODIUM, SignalKind.RESOLVED, "Low", 10)),
+                "fabric", Set.of("fabric:registry"), List.of(), PackState.NOT_USED);
+
+        assertEquals(ClientClass.LIKELY_MOD, ClientClassifier.classify(snapshot, KeyCatalog.builtIn()).clientClass());
+    }
+
+    @Test
+    void rawKeyIsEvasion() {
+        SessionSnapshot snapshot = snapshot(obs(
+                new KeyObservation(METEOR, SignalKind.RAW_KEY, "key.meteor-client.open-gui", 10)),
+                "vanilla", Set.of(), List.of(), PackState.NOT_USED);
+
+        assertEquals(ClientClass.EVASION, ClientClassifier.classify(snapshot, KeyCatalog.builtIn()).clientClass());
+    }
+
+    @Test
+    void filteredControlIsEvasionEvenWithResolvedMods() {
+        SessionSnapshot snapshot = snapshot(obs(
+                new KeyObservation(METEOR, SignalKind.FILTERED_CONTROL, "key.forward", 10),
+                new KeyObservation(METEOR_2, SignalKind.FILTERED_CONTROL, "key.forward", 10)),
+                "vanilla", Set.of(), List.of(), PackState.NOT_USED);
+
+        Classification result = ClientClassifier.classify(snapshot, KeyCatalog.builtIn());
+        assertEquals(ClientClass.EVASION, result.clientClass());
+    }
+
+    @Test
+    void noReplyAndBlankAreSuspicious() {
+        SessionSnapshot noReply = snapshot(obs(
+                new KeyObservation(METEOR, SignalKind.NO_REPLY, "", 10)),
+                "fabric", Set.of(), List.of(), PackState.NOT_USED);
+        assertEquals(ClientClass.SUSPICIOUS, ClientClassifier.classify(noReply, KeyCatalog.builtIn()).clientClass());
+
+        SessionSnapshot blank = snapshot(obs(
+                new KeyObservation(METEOR, SignalKind.BLANK, "", 10)),
+                "fabric", Set.of(), List.of(), PackState.NOT_USED);
+        assertEquals(ClientClass.SUSPICIOUS, ClientClassifier.classify(blank, KeyCatalog.builtIn()).clientClass());
+    }
+
+    @Test
+    void packBypassIsSuspicious() {
+        SessionSnapshot snapshot = snapshot(obs(), "fabric", Set.of(), List.of(), PackState.BYPASSED);
+
+        assertEquals(ClientClass.SUSPICIOUS, ClientClassifier.classify(snapshot, KeyCatalog.builtIn()).clientClass());
+    }
+
+    @Test
+    void vanillaIsClean() {
+        SessionSnapshot snapshot = snapshot(obs(
+                new KeyObservation(CONTROL, SignalKind.RESOLVED, "W", 10),
+                new KeyObservation(METEOR, SignalKind.FALLBACK, "abc123", 10),
+                new KeyObservation(SODIUM, SignalKind.FALLBACK, "abc124", 10)),
+                "vanilla", Set.of(), List.of(), PackState.NOT_USED);
+
+        Classification result = ClientClassifier.classify(snapshot, KeyCatalog.builtIn());
+        assertEquals(ClientClass.CLEAN, result.clientClass());
+        assertTrue(result.mods().isEmpty());
+    }
+
+    @Test
+    void vanillaBrandWithFabricChannelsIsSuspicious() {
+        SessionSnapshot snapshot = snapshot(obs(
+                new KeyObservation(CONTROL, SignalKind.RESOLVED, "W", 10)),
+                "vanilla", Set.of("fabric:registry"), List.of(), PackState.NOT_USED);
+
+        assertEquals(ClientClass.SUSPICIOUS, ClientClassifier.classify(snapshot, KeyCatalog.builtIn()).clientClass());
+    }
+
+    @Test
+    void knownModPackIsASecondSignal() {
+        SessionSnapshot snapshot = snapshot(obs(
+                new KeyObservation(METEOR, SignalKind.RESOLVED, "Right Shift", 10)),
+                "fabric", Set.of("fabric:registry"), List.of("meteor-client:packs"), PackState.NOT_USED);
+
+        assertEquals(ClientClass.CONFIRMED_CHEAT, ClientClassifier.classify(snapshot, KeyCatalog.builtIn()).clientClass());
+    }
+
+    @Test
+    void controlKeyModIsIgnored() {
+        SessionSnapshot snapshot = snapshot(obs(
+                new KeyObservation(CONTROL, SignalKind.RESOLVED, "W", 10)),
+                "vanilla", Set.of(), List.of(), PackState.NOT_USED);
+
+        Classification result = ClientClassifier.classify(snapshot, KeyCatalog.builtIn());
+        assertEquals(ClientClass.CLEAN, result.clientClass());
+        assertTrue(result.mods().isEmpty());
+    }
+}

@@ -1,0 +1,167 @@
+# AntiHide configuration
+# config-version is managed by the plugin. Do not change it manually.
+config-version: 1
+
+# Master switch. When false no packet is recorded, no probe is sent and no
+# detector runs. Passive brand/channel collection is disabled too.
+enabled: true
+
+# How and when a player is checked.
+evaluation:
+  # No probe is sent for this long after the player joins. The client needs
+  # the configuration phase (brand, channels, known packs) to finish first.
+  join-delay-ticks: 40
+  # Soft main-thread budget for one orchestrator pass over every online player.
+  # When it is exceeded the remaining players are handled on the next tick.
+  budget-millis: 2
+  # How many players may be inside an active probe sequence at the same time.
+  # Passive signals are always collected; this only limits sign/anvil/pack work.
+  max-concurrent-players: 8
+  # Probing pauses while the server is below this TPS: a lagging client answers
+  # late, which would be misread as a blocked probe.
+  min-tps: 16.0
+  # Bedrock (Geyser/Floodgate) clients do not resolve components on the Java
+  # path. They are excluded from every active probe.
+  skip-bedrock: true
+  # Game modes that are never probed.
+  skip-gamemodes:
+    - CREATIVE
+    - SPECTATOR
+  # Ticks between two sign batches of the same player. 0 = back to back.
+  inter-batch-ticks: 2
+
+# Active probes. Each one can be switched off independently.
+probes:
+  # MC-265322: the server opens a virtual sign editor and reads the resolved
+  # translation/keybind text the client sends back. Invisible to the player.
+  sign:
+    enabled: true
+    # Keys per sign. The fourth line is always the control line (a vanilla
+    # keybind) or a nonce, so 3 is the maximum useful value.
+    keys-per-sign: 3
+    # How long the client may take to answer one batch (Update Sign packet).
+    timeout-ticks: 40
+    # Re-send a batch once when no reply arrived (a single lost batch is not
+    # evidence of anything).
+    retry-on-no-reply: true
+    # PLAIN        -> the bare translatable component
+    # PERCENT_S    -> translate("%s", <probe>), hides the key from top-level filters
+    # WITH         -> nests the probe as a "with" argument (two levels deep)
+    wrap: PERCENT_S
+    # The control line. A vanilla client resolves it to the player's bound key.
+    # A client that echoes the raw key back is filtering translations.
+    control-key: key.forward
+    # Upper bound of keys probed per join (catalogue size is capped by this).
+    max-keys: 48
+    # Vertical offset of the probe position relative to the player's feet.
+    # The position is moved to the nearest free block without a block entity.
+    probe-y-offset: -3
+
+  # Anvil re-name probe: a virtual anvil whose input slot holds an item with a
+  # translatable custom name. The client sends the resolved name in Name Item.
+  # It is visible for a moment, so it is off by default and only used as a
+  # fallback when the sign probe is blocked.
+  anvil:
+    enabled: false
+    only-when-sign-blocked: true
+    timeout-ticks: 40
+    max-keys: 6
+
+  # Server resource pack whose language file answers the probed keys itself.
+  # This is the only way to tell "the mod is not installed" (fallback) from
+  # "the client filters translations" (raw key) and to detect pack bypasses.
+  # The pack is silent: it carries no visuals and hides the toast the client
+  # would otherwise show, so the player cannot tell a check happened.
+  pack:
+    # OFF | JOIN | DEFERRED | MANUAL
+    # OFF      - never send it
+    # JOIN     - push on join (resource reload is visible for a moment)
+    # DEFERRED - push only when a cheap signal made the precision worth it
+    # MANUAL   - only from /antihide scan
+    mode: OFF
+    # Required packs are applied without a confirmation screen.
+    required: true
+    # The pack is served by AntiHide itself. 0.0.0.0 works for players on the
+    # same machine or when the port is reachable; set public-url when the
+    # server is behind NAT or a proxy (https://cdn.example.com/packs).
+    bind: 0.0.0.0
+    port: 0
+    public-url: ""
+    # How long the client may take to report SUCCESSFULLY_LOADED.
+    wait-timeout-ticks: 200
+    # Keep the pack applied after the probe. false removes it again (a second
+    # resource reload).
+    keep-after-probe: true
+    # Hide the toast and empty the pack-related translations. Leave this on:
+    # without it the player sees a plaque appear in the top-right corner.
+    silent: true
+
+  # Send a pack URL that points at the player's own machine. Only LiquidBounce
+  # Nextgen keeps a local HTTP server on port 15000; a normal client fails the
+  # download. Off by default and requires the silent pack (see ConfigLoader).
+  localhost:
+    enabled: false
+    port: 15000
+    timeout-ticks: 100
+
+  # Read the client's known-pack list from the configuration phase. Fabric mods
+  # on 1.21.11+ add their built-in packs there.
+  known-packs:
+    enabled: true
+
+  # Read minecraft:brand and minecraft:register. Cheap, always on.
+  brand:
+    enabled: true
+
+  # AntiHide normally refuses to run probes that would show a toast (localhost,
+  # cache) unless the silent pack is active. Set this to true only if you accept
+  # the visible plaque on failure.
+  stealth:
+    allow-without-pack: false
+
+# Resource-pack cache fingerprint (TrackPack technique). This identifies a
+# device, not a cheat client: it survives account and IP changes and is
+# personal data in the EU. Off by default, and it refuses to run without the
+# explicit acknowledgement below.
+fingerprint:
+  cache:
+    enabled: false
+    acknowledge-privacy: false
+    # Fixed packs the client is asked for with a dead URL. A pack the client
+    # already has cached answers DISCARDED (bit 1), a missing one FAILED_DOWNLOAD
+    # (bit 0). Serve the real files from anywhere; AntiHide only needs the ids.
+    packs: []
+    timeout-ticks: 100
+
+# What counts as a reportable result.
+scoring:
+  # Emit an alert for SUSPICIOUS results (no reply, pack bypass, contradictory
+  # brand). CONFIRMED_* always alert.
+  alert-suspicious: true
+  # Minimum interval between two alerts for the same player.
+  alert-cooldown-seconds: 120
+  # Punishment is opt-in and only ever applies to CONFIRMED_CHEAT.
+  punish:
+    enabled: false
+    command: "kick %player% [AntiHide] Cheat client detected"
+
+# Optional AntiCheat (GrimAC fork) integration.
+integrations:
+  grim:
+    # Forward confirmed results as the external check `antihide`. Requires the
+    # ServerDev AntiCheat build with ExternalCheckApi; without it AntiHide keeps
+    # its own alerts.
+    enabled: true
+    # When AntiCheat accepts the flags, do not send AntiHide's own alerts or run
+    # scoring.punish: AntiCheat owns alerts, VL, history and punishments.
+    suppress-native-alerts: false
+
+alerts:
+  permission: antihide.alerts
+  console: true
+
+debug:
+  # Log every probe line and every reply (very verbose, for calibration).
+  log-probe-payloads: false
+  # Write one JSON profile per classified player under plugins/AntiHide/profiles.
+  dump-profiles: true

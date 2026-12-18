@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html class="direction--ltr"lang="en"><head>
+  <meta charset="utf-8">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <meta name="viewport" content="width=device-width, initial-scale=1"><!-- Begin Jekyll SEO tag v2.9.0 -->
+<title>How Minecraft servers can track you across accounts and IPs using resource packs | Laggy’s Blog</title>
+<meta name="generator" content="Jekyll v4.4.1" />
+<meta property="og:title" content="How Minecraft servers can track you across accounts and IPs using resource packs" />
+<meta name="author" content="Laggy" />
+<meta property="og:locale" content="en" />
+<meta name="description" content="How we uncovered a device fingerprinting exploit on cytooxien.net" />
+<meta name="twitter:description" property="og:description" content="How we uncovered a device fingerprinting exploit on cytooxien.net" />
+<link rel="canonical" href="https://alaggydev.github.io/posts/cytooxien/" />
+<meta property="og:url" content="https://alaggydev.github.io/posts/cytooxien/" />
+<meta property="og:site_name" content="Laggy’s Blog" />
+<meta property="og:type" content="article" />
+<meta property="article:published_time" content="2025-10-03T20:00:00+08:00" />
+<meta property="article:modified_time" content="2025-10-03T20:00:00+08:00" />
+<meta name="twitter:card" content="summary" />
+<meta name="twitter:title" content="How Minecraft servers can track you across accounts and IPs using resource packs" />
+<meta name="google-site-verification" content="xru9EFczozR4VYCba2k39a7A71pwQSVP4D70JN9oKE0" />
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BlogPosting","author":{"@type":"Person","name":"Laggy"},"dateModified":"2025-10-03T20:00:00+08:00","datePublished":"2025-10-03T20:00:00+08:00","description":"How we uncovered a device fingerprinting exploit on cytooxien.net","headline":"How Minecraft servers can track you across accounts and IPs using resource packs","mainEntityOfPage":{"@type":"WebPage","@id":"https://alaggydev.github.io/posts/cytooxien/"},"url":"https://alaggydev.github.io/posts/cytooxien/"}</script>
+<!-- End Jekyll SEO tag -->
+<link rel="stylesheet" href="/assets/css/style.css">
+  <link rel="icon" type="image/png" href="/assets/favicon.png" />
+  <link rel="stylesheet" href="/assets/css/magnific-popup.css"><link type="application/atom+xml" rel="alternate" href="https://alaggydev.github.io/feed.xml" title="Laggy&apos;s Blog" /><script async src="https://www.googletagmanager.com/gtag/js?id=G-F7F18F41ED"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-F7F18F41ED');
+</script>
+<script src="https://code.jquery.com/jquery-3.2.0.min.js"></script> 
+  <script src="/assets/js/jquery.magnific-popup.js"></script>
+</head>
+<body><div class="site-header">
+  <div class="wrapper">
+    <a class="site-title" rel="author" href="/">Laggy&#39;s Blog<b class="command_prompt"></b><b class="blinking_cursor">_</b></a>
+    <span class="social_links">
+      <a class="color-green-hover" href="/about/">about</a>
+      <a class="color-blue-hover" href="/projects/">projects</a>
+      
+        
+          <a class="color-purple-hover" href="https://github.com/ALaggyDev"><i class="fab fa-github-square"></i></a>
+        
+      
+    </span>
+  </div>
+</div>
+
+<script>
+  (function () {
+    "use strict";
+
+    if (!("serviceWorker" in navigator)) {
+      return;
+    }
+
+    var cleanupVersion = "laggy-blog-chirpy-cleanup-2026-05-05";
+    var storageKey = "laggyBlogServiceWorkerCleanup";
+    var swUrl = "/sw.min.js";
+
+    try {
+      if (window.localStorage.getItem(storageKey) === cleanupVersion) {
+        return;
+      }
+    } catch (error) {
+      // Continue without localStorage; the worker unregisters itself after cleanup.
+    }
+
+    navigator.serviceWorker.addEventListener("message", function (event) {
+      if (!event.data || event.data.type !== "SW_CLEANUP_DONE") {
+        return;
+      }
+
+      try {
+        window.localStorage.setItem(storageKey, event.data.version || cleanupVersion);
+      } catch (error) {
+        // Ignore private-mode or storage-policy failures.
+      }
+
+      window.location.reload();
+    });
+
+    window.addEventListener("load", function () {
+      navigator.serviceWorker
+        .register(swUrl, { updateViaCache: "none" })
+        .then(function (registration) {
+          try {
+            window.localStorage.setItem(storageKey, cleanupVersion);
+          } catch (error) {
+            // Ignore private-mode or storage-policy failures.
+          }
+
+          return registration.update();
+        })
+        .catch(function (error) {
+          console.warn("Service worker cleanup failed:", error);
+        });
+    });
+  })();
+</script>
+<main class="page-content" aria-label="Content">
+      <div class="wrapper">
+        
+  <div class="author-box">
+
+
+<img src="
+    /assets/img/main_page/keyboard-icon.jpg
+" class="author-avatar" alt="Avatar" />
+<div class="description">A blog for CTF writeups, gists and random stuff I made on the Internet.</div>
+
+</div>
+
+
+<div class="post">
+  <h1 class="post-title">How Minecraft servers can track you across accounts and IPs using resource packs</h1>
+  
+  <div class="post-tags">
+      
+  </div>
+  
+  <div class="post-date">
+    Published on 03 Oct 2025
+    
+  </div>
+  
+  <noscript>
+    <div class="post-description">How we uncovered a device fingerprinting exploit on cytooxien.net</div>
+  </noscript>
+  <div id="animated-post-description" class="post-description" style="display: none;"></div>
+  
+  <h2 id="introduction">Introduction</h2>
+
+<p>A while ago, <a href="https://github.com/NikOverflow">NikOverflow</a> was playing on a popular German Minecraft server named Cytooxien, and discovered some strange error messages in the console.</p>
+
+<p><img src="/assets/img/cytooxien/pack_error.png" alt="A bunch of resource pack loading errors" /></p>
+
+<p>Strange, huh? So we investigated further. Never would we thought that we were about to go down a rabbit hole of weird Minecraft exploits, tricks and shenanigans. We were about to discover exploits that were hidden from general Minecraft community for <strong>over one and a half years</strong>! Using nothing more than server resource packs, we discovered that:</p>
+<ol>
+  <li>servers can quietly track players across different accounts &amp; IPs</li>
+  <li>a design oversight in a popular hacked client led to catastrophic result</li>
+  <li>and a few more clever tricks along the way</li>
+</ol>
+
+<p>We call this exploit <strong><em>TrackPack</em></strong>. TrackPack has massive implications for anyone who uses multiple Minecraft accounts. It means that even if you switch accounts or IPs, the server can still recognize you via your device’s resource pack cache. Servers can use this to detect ban evasion, alternative accounts etc.</p>
+
+<p>In this post, I will delve into the story of how we discovered the exploit, how it works, what else did we uncovered and more!</p>
+
+<p>P.S. NikOverflow is also making a video about this, so stay tuned. Coming soon!</p>
+
+<p><em>We also wrote a Proof of Concept (PoC) Paper plugin to demonstrate the exploit in detail. Check it out in <a href="https://github.com/ALaggyDev/TrackPack">here (TrackPack)</a>.</em></p>
+
+<h2 id="discovery">Discovery</h2>
+
+<h3 id="initial-discovery">Initial discovery</h3>
+
+<p>NikOverflow noticed that when a client joins cytooxien.net, the client would produce <strong>around 28</strong> of these error messages in the console:</p>
+
+<p><img src="/assets/img/cytooxien/pack_error.png" alt="A bunch of resource pack loading errors" /></p>
+
+<p>This is <em>really weird</em>, huh? The client was trying to download resource packs from <code class="language-plaintext highlighter-rouge">http://127.0.0.1:0</code>, for about <strong>28 times</strong>!?</p>
+
+<p>We knew that <em>something was up</em>, and so I investigated furhter.</p>
+
+<h3 id="resource-pack-mystery">Resource pack mystery</h3>
+
+<p>I checked the folder where server resource packs are cached. Luckily for me, the Minecraft client already maintained a log at <code class="language-plaintext highlighter-rouge">.minecraft/downloads/log.json</code>.</p>
+
+<p><img src="/assets/img/cytooxien/raw_log.png" alt="Raw log" /></p>
+
+<p>A bunch of resource pack download requests!</p>
+
+<p><code class="language-plaintext highlighter-rouge">http://127.0.0.1:15000/default/img/steve.png</code>, <code class="language-plaintext highlighter-rouge">https://resource.cytooxien.de/generate/{number}</code>, <code class="language-plaintext highlighter-rouge">http://127.0.0.1:0</code>, same hash and uuid, hmm… what was going on here!?</p>
+
+<p>And this http endpoint - <code class="language-plaintext highlighter-rouge">https://resource.cytooxien.de/generate/{number}</code> - is <em>superrrr weird</em>. No matter what you put into <code class="language-plaintext highlighter-rouge">{number}</code>, it returns a zip file whose <code class="language-plaintext highlighter-rouge">pack.mcmeta</code> contains that exact string. Seriously, try it yourself.</p>
+
+<div class="language-plaintext highlighter-rouge"><div class="highlight"><pre class="highlight"><code>{"pack":{"pack_format":22,"supported_formats":[22,1000],"description":"69420"}}
+</code></pre></div></div>
+<p><em>the <code class="language-plaintext highlighter-rouge">pack.mcmeta</code> file inside the zip file from <code class="language-plaintext highlighter-rouge">https://resource.cytooxien.de/generate/69420</code></em></p>
+
+<h3 id="device-fingerprinting">Device fingerprinting</h3>
+
+<p>With a bit of thinking, I realized what was going on: the server was performing <strong>device fingerprinting</strong> on its players using the client’s resource pack cache!</p>
+
+<blockquote>
+  <p><a href="https://en.wikipedia.org/wiki/Device_fingerprint">Device fingerprinting</a> is a technique for uniquely identifying a device by collecting and analyzing various hardware and software characteristics. They are commonly used in websites to track users across different websites or IPs. Common techniques on the web involves cookies, user agents, screen resolution, IP addresses etc.</p>
+</blockquote>
+
+<p>Essentially, the server is probing to see which resource packs are already cached locally and uses that to identify the device (or instance) the player is using.</p>
+
+<p>The packs from <code class="language-plaintext highlighter-rouge">https://resource.cytooxien.de/generate/1</code> to <code class="language-plaintext highlighter-rouge">https://resource.cytooxien.de/generate/28</code> (currently 28) is used as <em>detection</em> resource packs. <code class="language-plaintext highlighter-rouge">http://127.0.0.1:0</code> is a url that always fails when requesting from it.</p>
+
+<p>The flow of the exploit looks like this:</p>
+<ol>
+  <li>
+    <p>First, the server sends a series of bad resource pack requests with hash and uuid (packs 1–28) using the failing URL <code class="language-plaintext highlighter-rouge">http://127.0.0.1:0</code>.</p>
+  </li>
+  <li>If none of the packs are cached:
+    <ul>
+      <li>the server will generate a “fingerprint” for the user (consisting of 6 numbers from 1 to 28 typically), and sends real resource pack requests with valid urls. The client will then downloads and caches them.</li>
+    </ul>
+  </li>
+  <li>If some of the packs are cached:
+    <ul>
+      <li>the server can use the information of which resource packs are cached to deduce the fingerprint.</li>
+    </ul>
+  </li>
+</ol>
+
+<p>By doing this, every player are attached an unique identifiable fingerprint. Because the resource pack cache is shared across different accounts, the exploit can be used to track players across different accounts or IPs. Truly mind-blowing.</p>
+
+<p>Here’s a simplified version of <code class="language-plaintext highlighter-rouge">.minecraft/downloads/log.json</code> for more clarity:</p>
+<div class="language-json highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="err">//</span><span class="w"> </span><span class="err">This</span><span class="w"> </span><span class="err">is</span><span class="w"> </span><span class="err">a</span><span class="w"> </span><span class="err">simplified</span><span class="w"> </span><span class="err">version</span><span class="w"> </span><span class="err">of</span><span class="w"> </span><span class="err">.minecraft/downloads/log.json.</span><span class="w">
+</span><span class="err">//</span><span class="w"> </span><span class="err">I</span><span class="w"> </span><span class="err">have</span><span class="w"> </span><span class="err">annotated</span><span class="w"> </span><span class="err">certain</span><span class="w"> </span><span class="err">events</span><span class="w"> </span><span class="err">to</span><span class="w"> </span><span class="err">make</span><span class="w"> </span><span class="err">it</span><span class="w"> </span><span class="err">clearer</span><span class="w"> </span><span class="err">what</span><span class="w"> </span><span class="err">the</span><span class="w"> </span><span class="err">server</span><span class="w"> </span><span class="err">is</span><span class="w"> </span><span class="err">doing.</span><span class="w">
+
+</span><span class="err">//</span><span class="w"> </span><span class="err">----------</span><span class="w"> </span><span class="err">First</span><span class="w"> </span><span class="err">time</span><span class="w"> </span><span class="err">joining</span><span class="w"> </span><span class="err">the</span><span class="w"> </span><span class="err">server</span><span class="w"> </span><span class="err">----------</span><span class="w">
+
+</span><span class="err">//</span><span class="w"> </span><span class="err">These</span><span class="w"> </span><span class="mi">3</span><span class="w"> </span><span class="err">packs</span><span class="w"> </span><span class="err">are</span><span class="w"> </span><span class="err">irrelevant,</span><span class="w"> </span><span class="err">for</span><span class="w"> </span><span class="err">now</span><span class="w">
+</span><span class="p">{</span><span class="nl">"time"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">,</span><span class="nl">"hash"</span><span class="p">:</span><span class="s2">"4160bc..."</span><span class="p">,</span><span class="nl">"file"</span><span class="p">:{</span><span class="nl">"name"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">,</span><span class="nl">"size"</span><span class="p">:</span><span class="mi">6930893</span><span class="p">},</span><span class="nl">"id"</span><span class="p">:</span><span class="s2">"e36da0..."</span><span class="p">,</span><span class="nl">"url"</span><span class="p">:</span><span class="s2">"https://fsn1.your-objectstorage.com/cxn-assets/production/resources/4160bc093503a1b7284955f3a471055f3f635803"</span><span class="p">}</span><span class="w">
+</span><span class="p">{</span><span class="nl">"time"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">,</span><span class="nl">"hash"</span><span class="p">:</span><span class="s2">"dad91b..."</span><span class="p">,</span><span class="nl">"error"</span><span class="p">:</span><span class="s2">"download_failed"</span><span class="p">,</span><span class="nl">"id"</span><span class="p">:</span><span class="s2">"0761e8..."</span><span class="p">,</span><span class="nl">"url"</span><span class="p">:</span><span class="s2">"http://127.0.0.1:0"</span><span class="p">}</span><span class="w">
+</span><span class="p">{</span><span class="nl">"time"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">,</span><span class="nl">"hash"</span><span class="p">:</span><span class="s2">"36c373..."</span><span class="p">,</span><span class="nl">"error"</span><span class="p">:</span><span class="s2">"download_failed"</span><span class="p">,</span><span class="nl">"id"</span><span class="p">:</span><span class="s2">"673f36..."</span><span class="p">,</span><span class="nl">"url"</span><span class="p">:</span><span class="s2">"http://127.0.0.1:15000/default/img/steve.png"</span><span class="p">}</span><span class="w">
+
+</span><span class="err">//</span><span class="w"> </span><span class="err">The</span><span class="w"> </span><span class="err">server</span><span class="w"> </span><span class="err">sends</span><span class="w"> </span><span class="err">bad</span><span class="w"> </span><span class="err">pack</span><span class="w"> </span><span class="err">requests.</span><span class="w"> </span><span class="err">All</span><span class="w"> </span><span class="err">pack</span><span class="w"> </span><span class="err">requests</span><span class="w"> </span><span class="err">fail</span><span class="w"> </span><span class="err">because</span><span class="w"> </span><span class="err">the</span><span class="w"> </span><span class="err">packs</span><span class="w"> </span><span class="err">are</span><span class="w"> </span><span class="err">not</span><span class="w"> </span><span class="err">cached</span><span class="w"> </span><span class="err">on</span><span class="w"> </span><span class="err">the</span><span class="w"> </span><span class="err">client.</span><span class="w">
+</span><span class="p">{</span><span class="nl">"time"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">,</span><span class="nl">"hash"</span><span class="p">:</span><span class="s2">"00f8c2..."</span><span class="p">,</span><span class="nl">"error"</span><span class="p">:</span><span class="s2">"download_failed"</span><span class="p">,</span><span class="nl">"id"</span><span class="p">:</span><span class="s2">"6904fd..."</span><span class="p">,</span><span class="nl">"url"</span><span class="p">:</span><span class="s2">"http://127.0.0.1:0"</span><span class="p">}</span><span class="w">
+</span><span class="p">{</span><span class="nl">"time"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">,</span><span class="nl">"hash"</span><span class="p">:</span><span class="s2">"ecb87b..."</span><span class="p">,</span><span class="nl">"error"</span><span class="p">:</span><span class="s2">"download_failed"</span><span class="p">,</span><span class="nl">"id"</span><span class="p">:</span><span class="s2">"1ee63a..."</span><span class="p">,</span><span class="nl">"url"</span><span class="p">:</span><span class="s2">"http://127.0.0.1:0"</span><span class="p">}</span><span class="w">
+</span><span class="p">{</span><span class="nl">"time"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">,</span><span class="nl">"hash"</span><span class="p">:</span><span class="s2">"8f1f93..."</span><span class="p">,</span><span class="nl">"error"</span><span class="p">:</span><span class="s2">"download_failed"</span><span class="p">,</span><span class="nl">"id"</span><span class="p">:</span><span class="s2">"b4f462..."</span><span class="p">,</span><span class="nl">"url"</span><span class="p">:</span><span class="s2">"http://127.0.0.1:0"</span><span class="p">}</span><span class="w">
+</span><span class="p">{</span><span class="nl">"time"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">,</span><span class="nl">"hash"</span><span class="p">:</span><span class="s2">"8a280b..."</span><span class="p">,</span><span class="nl">"error"</span><span class="p">:</span><span class="s2">"download_failed"</span><span class="p">,</span><span class="nl">"id"</span><span class="p">:</span><span class="s2">"f6511e..."</span><span class="p">,</span><span class="nl">"url"</span><span class="p">:</span><span class="s2">"http://127.0.0.1:0"</span><span class="p">}</span><span class="w">
+</span><span class="p">{</span><span class="nl">"time"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">,</span><span class="nl">"hash"</span><span class="p">:</span><span class="s2">"094942..."</span><span class="p">,</span><span class="nl">"error"</span><span class="p">:</span><span class="s2">"download_failed"</span><span class="p">,</span><span class="nl">"id"</span><span class="p">:</span><span class="s2">"3dc90e..."</span><span class="p">,</span><span class="nl">"url"</span><span class="p">:</span><span class="s2">"http://127.0.0.1:0"</span><span class="p">}</span><span class="w">
+</span><span class="p">{</span><span class="nl">"time"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">,</span><span class="nl">"hash"</span><span class="p">:</span><span class="s2">"edd1b3..."</span><span class="p">,</span><span class="nl">"error"</span><span class="p">:</span><span class="s2">"download_failed"</span><span class="p">,</span><span class="nl">"id"</span><span class="p">:</span><span class="s2">"d4dbad..."</span><span class="p">,</span><span class="nl">"url"</span><span class="p">:</span><span class="s2">"http://127.0.0.1:0"</span><span class="p">}</span><span class="w">
+</span><span class="p">{</span><span class="nl">"time"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">,</span><span class="nl">"hash"</span><span class="p">:</span><span class="s2">"c395be..."</span><span class="p">,</span><span class="nl">"error"</span><span class="p">:</span><span class="s2">"download_failed"</span><span class="p">,</span><span class="nl">"id"</span><span class="p">:</span><span class="s2">"f21c86..."</span><span class="p">,</span><span class="nl">"url"</span><span class="p">:</span><span class="s2">"http://127.0.0.1:0"</span><span class="p">}</span><span class="w">
+</span><span class="p">{</span><span class="nl">"time"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">,</span><span class="nl">"hash"</span><span class="p">:</span><span class="s2">"bb0ecb..."</span><span class="p">,</span><span class="nl">"error"</span><span class="p">:</span><span class="s2">"download_failed"</span><span class="p">,</span><span class="nl">"id"</span><span class="p">:</span><span class="s2">"3bceb1..."</span><span class="p">,</span><span class="nl">"url"</span><span class="p">:</span><span class="s2">"http://127.0.0.1:0"</span><span class="p">}</span><span class="w">
+</span><span class="p">{</span><span class="nl">"time"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">,</span><span class="nl">"hash"</span><span class="p">:</span><span class="s2">"886e5a..."</span><span class="p">,</span><span class="nl">"error"</span><span class="p">:</span><span class="s2">"download_failed"</span><span class="p">,</span><span class="nl">"id"</span><span class="p">:</span><span class="s2">"462e33..."</span><span class="p">,</span><span class="nl">"url"</span><span class="p">:</span><span class="s2">"http://127.0.0.1:0"</span><span class="p">}</span><span class="w">
+</span><span class="p">{</span><span class="nl">"time"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">,</span><span class="nl">"hash"</span><span class="p">:</span><span class="s2">"59c04e..."</span><span class="p">,</span><span class="nl">"error"</span><span class="p">:</span><span class="s2">"download_failed"</span><span class="p">,</span><span class="nl">"id"</span><span class="p">:</span><span class="s2">"e9cd17..."</span><span class="p">,</span><span class="nl">"url"</span><span class="p">:</span><span class="s2">"http://127.0.0.1:0"</span><span class="p">}</span><span class="w">
+</span><span class="p">{</span><span class="nl">"time"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">,</span><span class="nl">"hash"</span><span class="p">:</span><span class="s2">"6205f8..."</span><span class="p">,</span><span class="nl">"error"</span><span class="p">:</span><span class="s2">"download_failed"</span><span class="p">,</span><span class="nl">"id"</span><span class="p">:</span><span class="s2">"ad6291..."</span><span class="p">,</span><span class="nl">"url"</span><span class="p">:</span><span class="s2">"http://127.0.0.1:0"</span><span class="p">}</span><span class="w">
+</span><span class="p">{</span><span class="nl">"time"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">,</span><span class="nl">"hash"</span><span class="p">:</span><span class="s2">"604eb8..."</span><span class="p">,</span><span class="nl">"error"</span><span class="p">:</span><span class="s2">"download_failed"</span><span class="p">,</span><span class="nl">"id"</span><span class="p">:</span><span class="s2">"11e2e7..."</span><span class="p">,</span><span class="nl">"url"</span><span class="p">:</span><span class="s2">"http://127.0.0.1:0"</span><span class="p">}</span><span class="w">
+</span><span class="p">{</span><span class="nl">"time"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">,</span><span class="nl">"hash"</span><span class="p">:</span><span class="s2">"bc06b6..."</span><span class="p">,</span><span class="nl">"error"</span><span class="p">:</span><span class="s2">"download_failed"</span><span class="p">,</span><span class="nl">"id"</span><span class="p">:</span><span class="s2">"52bd28..."</span><span class="p">,</span><span class="nl">"url"</span><span class="p">:</span><span class="s2">"http://127.0.0.1:0"</span><span class="p">}</span><span class="w">
+</span><span class="p">{</span><span class="nl">"time"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">,</span><span class="nl">"hash"</span><span class="p">:</span><span class="s2">"49944d..."</span><span class="p">,</span><span class="nl">"error"</span><span class="p">:</span><span class="s2">"download_failed"</span><span class="p">,</span><span class="nl">"id"</span><span class="p">:</span><span class="s2">"b3ffc6..."</span><span class="p">,</span><span class="nl">"url"</span><span class="p">:</span><span class="s2">"http://127.0.0.1:0"</span><span class="p">}</span><span class="w">
+</span><span class="p">{</span><span class="nl">"time"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">,</span><span class="nl">"hash"</span><span class="p">:</span><span class="s2">"c01585..."</span><span class="p">,</span><span class="nl">"error"</span><span class="p">:</span><span class="s2">"download_failed"</span><span class="p">,</span><span class="nl">"id"</span><span class="p">:</span><span class="s2">"df57d1..."</span><span class="p">,</span><span class="nl">"url"</span><span class="p">:</span><span class="s2">"http://127.0.0.1:0"</span><span class="p">}</span><span class="w">
+</span><span class="p">{</span><span class="nl">"time"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">,</span><span class="nl">"hash"</span><span class="p">:</span><span class="s2">"efdbf2..."</span><span class="p">,</span><span class="nl">"error"</span><span class="p">:</span><span class="s2">"download_failed"</span><span class="p">,</span><span class="nl">"id"</span><span class="p">:</span><span class="s2">"847629..."</span><span class="p">,</span><span class="nl">"url"</span><span class="p">:</span><span class="s2">"http://127.0.0.1:0"</span><span class="p">}</span><span class="w">
+</span><span class="p">{</span><span class="nl">"time"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">,</span><span class="nl">"hash"</span><span class="p">:</span><span class="s2">"70ff63..."</span><span class="p">,</span><span class="nl">"error"</span><span class="p">:</span><span class="s2">"download_failed"</span><span class="p">,</span><span class="nl">"id"</span><span class="p">:</span><span class="s2">"12b105..."</span><span class="p">,</span><span class="nl">"url"</span><span class="p">:</span><span class="s2">"http://127.0.0.1:0"</span><span class="p">}</span><span class="w">
+</span><span class="p">{</span><span class="nl">"time"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">,</span><span class="nl">"hash"</span><span class="p">:</span><span class="s2">"92a99a..."</span><span class="p">,</span><span class="nl">"error"</span><span class="p">:</span><span class="s2">"download_failed"</span><span class="p">,</span><span class="nl">"id"</span><span class="p">:</span><span class="s2">"979bb6..."</span><span class="p">,</span><span class="nl">"url"</span><span class="p">:</span><span class="s2">"http://127.0.0.1:0"</span><span class="p">}</span><span class="w">
+</span><span class="p">{</span><span class="nl">"time"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">,</span><span class="nl">"hash"</span><span class="p">:</span><span class="s2">"8d118f..."</span><span class="p">,</span><span class="nl">"error"</span><span class="p">:</span><span class="s2">"download_failed"</span><span class="p">,</span><span class="nl">"id"</span><span class="p">:</span><span class="s2">"610f8a..."</span><span class="p">,</span><span class="nl">"url"</span><span class="p">:</span><span class="s2">"http://127.0.0.1:0"</span><span class="p">}</span><span class="w">
+</span><span class="p">{</span><span class="nl">"time"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">,</span><span class="nl">"hash"</span><span class="p">:</span><span class="s2">"85d027..."</span><span class="p">,</span><span class="nl">"error"</span><span class="p">:</span><span class="s2">"download_failed"</span><span class="p">,</span><span class="nl">"id"</span><span class="p">:</span><span class="s2">"8bddb9..."</span><span class="p">,</span><span class="nl">"url"</span><span class="p">:</span><span class="s2">"http://127.0.0.1:0"</span><span class="p">}</span><span class="w">
+</span><span class="p">{</span><span class="nl">"time"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">,</span><span class="nl">"hash"</span><span class="p">:</span><span class="s2">"60ffe7..."</span><span class="p">,</span><span class="nl">"error"</span><span class="p">:</span><span class="s2">"download_failed"</span><span class="p">,</span><span class="nl">"id"</span><span class="p">:</span><span class="s2">"5ca653..."</span><span class="p">,</span><span class="nl">"url"</span><span class="p">:</span><span class="s2">"http://127.0.0.1:0"</span><span class="p">}</span><span class="w">
+</span><span class="p">{</span><span class="nl">"time"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">,</span><span class="nl">"hash"</span><span class="p">:</span><span class="s2">"9b1bc3..."</span><span class="p">,</span><span class="nl">"error"</span><span class="p">:</span><span class="s2">"download_failed"</span><span class="p">,</span><span class="nl">"id"</span><span class="p">:</span><span class="s2">"6a5186..."</span><span class="p">,</span><span class="nl">"url"</span><span class="p">:</span><span class="s2">"http://127.0.0.1:0"</span><span class="p">}</span><span class="w">
+</span><span class="p">{</span><span class="nl">"time"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">,</span><span class="nl">"hash"</span><span class="p">:</span><span class="s2">"44c064..."</span><span class="p">,</span><span class="nl">"error"</span><span class="p">:</span><span class="s2">"download_failed"</span><span class="p">,</span><span class="nl">"id"</span><span class="p">:</span><span class="s2">"28a765..."</span><span class="p">,</span><span class="nl">"url"</span><span class="p">:</span><span class="s2">"http://127.0.0.1:0"</span><span class="p">}</span><span class="w">
+</span><span class="p">{</span><span class="nl">"time"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">,</span><span class="nl">"hash"</span><span class="p">:</span><span class="s2">"abfe4b..."</span><span class="p">,</span><span class="nl">"error"</span><span class="p">:</span><span class="s2">"download_failed"</span><span class="p">,</span><span class="nl">"id"</span><span class="p">:</span><span class="s2">"8a7cc4..."</span><span class="p">,</span><span class="nl">"url"</span><span class="p">:</span><span class="s2">"http://127.0.0.1:0"</span><span class="p">}</span><span class="w">
+</span><span class="p">{</span><span class="nl">"time"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">,</span><span class="nl">"hash"</span><span class="p">:</span><span class="s2">"239e87..."</span><span class="p">,</span><span class="nl">"error"</span><span class="p">:</span><span class="s2">"download_failed"</span><span class="p">,</span><span class="nl">"id"</span><span class="p">:</span><span class="s2">"ce3af8..."</span><span class="p">,</span><span class="nl">"url"</span><span class="p">:</span><span class="s2">"http://127.0.0.1:0"</span><span class="p">}</span><span class="w">
+</span><span class="p">{</span><span class="nl">"time"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">,</span><span class="nl">"hash"</span><span class="p">:</span><span class="s2">"26d231..."</span><span class="p">,</span><span class="nl">"error"</span><span class="p">:</span><span class="s2">"download_failed"</span><span class="p">,</span><span class="nl">"id"</span><span class="p">:</span><span class="s2">"e300b5..."</span><span class="p">,</span><span class="nl">"url"</span><span class="p">:</span><span class="s2">"http://127.0.0.1:0"</span><span class="p">}</span><span class="w">
+</span><span class="p">{</span><span class="nl">"time"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">,</span><span class="nl">"hash"</span><span class="p">:</span><span class="s2">"67e2d5..."</span><span class="p">,</span><span class="nl">"error"</span><span class="p">:</span><span class="s2">"download_failed"</span><span class="p">,</span><span class="nl">"id"</span><span class="p">:</span><span class="s2">"402e52..."</span><span class="p">,</span><span class="nl">"url"</span><span class="p">:</span><span class="s2">"http://127.0.0.1:0"</span><span class="p">}</span><span class="w">
+
+</span><span class="err">//</span><span class="w"> </span><span class="err">Since</span><span class="w"> </span><span class="err">I</span><span class="w"> </span><span class="err">am</span><span class="w"> </span><span class="err">a</span><span class="w"> </span><span class="s2">"new player"</span><span class="err">,</span><span class="w"> </span><span class="err">the</span><span class="w"> </span><span class="err">server</span><span class="w"> </span><span class="s2">"mark"</span><span class="w"> </span><span class="err">me</span><span class="w"> </span><span class="err">with</span><span class="w"> </span><span class="err">the</span><span class="w"> </span><span class="err">tags</span><span class="w"> </span><span class="err">of</span><span class="w"> </span><span class="p">[</span><span class="mi">17</span><span class="p">,</span><span class="w"> </span><span class="mi">26</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="mi">27</span><span class="p">,</span><span class="w"> </span><span class="mi">24</span><span class="p">,</span><span class="w"> </span><span class="mi">11</span><span class="p">]</span><span class="w">
+</span><span class="err">//</span><span class="w"> </span><span class="err">The</span><span class="w"> </span><span class="err">server</span><span class="w"> </span><span class="err">deliberately</span><span class="w"> </span><span class="err">sends</span><span class="w"> </span><span class="err">out</span><span class="w"> </span><span class="err">real</span><span class="w"> </span><span class="err">pack</span><span class="w"> </span><span class="err">requests,</span><span class="w"> </span><span class="err">and</span><span class="w"> </span><span class="err">the</span><span class="w"> </span><span class="err">client</span><span class="w"> </span><span class="err">caches</span><span class="w"> </span><span class="err">them.</span><span class="w"> </span><span class="err">A</span><span class="w"> </span><span class="s2">"fingerprint"</span><span class="w"> </span><span class="err">belonging</span><span class="w"> </span><span class="err">to</span><span class="w"> </span><span class="err">the</span><span class="w"> </span><span class="err">client</span><span class="w"> </span><span class="err">is</span><span class="w"> </span><span class="err">created.</span><span class="w">
+</span><span class="p">{</span><span class="nl">"time"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">,</span><span class="nl">"hash"</span><span class="p">:</span><span class="s2">"094942..."</span><span class="p">,</span><span class="nl">"file"</span><span class="p">:{</span><span class="nl">"name"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">,</span><span class="nl">"size"</span><span class="p">:</span><span class="mi">222</span><span class="p">},</span><span class="nl">"id"</span><span class="p">:</span><span class="s2">"3dc90e..."</span><span class="p">,</span><span class="nl">"url"</span><span class="p">:</span><span class="s2">"https://resource.cytooxien.de/generate/17"</span><span class="p">}</span><span class="w">
+</span><span class="p">{</span><span class="nl">"time"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">,</span><span class="nl">"hash"</span><span class="p">:</span><span class="s2">"dad91b..."</span><span class="p">,</span><span class="nl">"error"</span><span class="p">:</span><span class="s2">"download_failed"</span><span class="p">,</span><span class="nl">"id"</span><span class="p">:</span><span class="s2">"65ef60..."</span><span class="p">,</span><span class="nl">"url"</span><span class="p">:</span><span class="s2">"http://127.0.0.1:0"</span><span class="p">}</span><span class="w">
+</span><span class="p">{</span><span class="nl">"time"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">,</span><span class="nl">"hash"</span><span class="p">:</span><span class="s2">"c01585..."</span><span class="p">,</span><span class="nl">"file"</span><span class="p">:{</span><span class="nl">"name"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">,</span><span class="nl">"size"</span><span class="p">:</span><span class="mi">222</span><span class="p">},</span><span class="nl">"id"</span><span class="p">:</span><span class="s2">"df57d1..."</span><span class="p">,</span><span class="nl">"url"</span><span class="p">:</span><span class="s2">"https://resource.cytooxien.de/generate/26"</span><span class="p">}</span><span class="w">
+</span><span class="p">{</span><span class="nl">"time"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">,</span><span class="nl">"hash"</span><span class="p">:</span><span class="s2">"70ff63..."</span><span class="p">,</span><span class="nl">"file"</span><span class="p">:{</span><span class="nl">"name"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">,</span><span class="nl">"size"</span><span class="p">:</span><span class="mi">221</span><span class="p">},</span><span class="nl">"id"</span><span class="p">:</span><span class="s2">"12b105..."</span><span class="p">,</span><span class="nl">"url"</span><span class="p">:</span><span class="s2">"https://resource.cytooxien.de/generate/3"</span><span class="p">}</span><span class="w">
+</span><span class="p">{</span><span class="nl">"time"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">,</span><span class="nl">"hash"</span><span class="p">:</span><span class="s2">"c395be..."</span><span class="p">,</span><span class="nl">"file"</span><span class="p">:{</span><span class="nl">"name"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">,</span><span class="nl">"size"</span><span class="p">:</span><span class="mi">222</span><span class="p">},</span><span class="nl">"id"</span><span class="p">:</span><span class="s2">"f21c86..."</span><span class="p">,</span><span class="nl">"url"</span><span class="p">:</span><span class="s2">"https://resource.cytooxien.de/generate/27"</span><span class="p">}</span><span class="w">
+</span><span class="p">{</span><span class="nl">"time"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">,</span><span class="nl">"hash"</span><span class="p">:</span><span class="s2">"886e5a..."</span><span class="p">,</span><span class="nl">"file"</span><span class="p">:{</span><span class="nl">"name"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">,</span><span class="nl">"size"</span><span class="p">:</span><span class="mi">222</span><span class="p">},</span><span class="nl">"id"</span><span class="p">:</span><span class="s2">"462e33..."</span><span class="p">,</span><span class="nl">"url"</span><span class="p">:</span><span class="s2">"https://resource.cytooxien.de/generate/24"</span><span class="p">}</span><span class="w">
+</span><span class="p">{</span><span class="nl">"time"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">,</span><span class="nl">"hash"</span><span class="p">:</span><span class="s2">"92a99a..."</span><span class="p">,</span><span class="nl">"file"</span><span class="p">:{</span><span class="nl">"name"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">,</span><span class="nl">"size"</span><span class="p">:</span><span class="mi">222</span><span class="p">},</span><span class="nl">"id"</span><span class="p">:</span><span class="s2">"979bb6..."</span><span class="p">,</span><span class="nl">"url"</span><span class="p">:</span><span class="s2">"https://resource.cytooxien.de/generate/11"</span><span class="p">}</span><span class="w">
+
+
+</span><span class="err">//</span><span class="w"> </span><span class="err">----------</span><span class="w"> </span><span class="err">Second</span><span class="w"> </span><span class="err">time</span><span class="w"> </span><span class="err">joining</span><span class="w"> </span><span class="err">the</span><span class="w"> </span><span class="err">server</span><span class="w"> </span><span class="err">----------</span><span class="w">
+
+</span><span class="err">//</span><span class="w"> </span><span class="err">These</span><span class="w"> </span><span class="mi">3</span><span class="w"> </span><span class="err">packs</span><span class="w"> </span><span class="err">are</span><span class="w"> </span><span class="err">irrelevant,</span><span class="w"> </span><span class="err">for</span><span class="w"> </span><span class="err">now</span><span class="w">
+</span><span class="p">{</span><span class="nl">"time"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">,</span><span class="nl">"hash"</span><span class="p">:</span><span class="s2">"4160bc..."</span><span class="p">,</span><span class="nl">"file"</span><span class="p">:{</span><span class="nl">"name"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">,</span><span class="nl">"size"</span><span class="p">:</span><span class="mi">6930893</span><span class="p">},</span><span class="nl">"id"</span><span class="p">:</span><span class="s2">"e36da0..."</span><span class="p">,</span><span class="nl">"url"</span><span class="p">:</span><span class="s2">"https://fsn1.your-objectstorage.com/cxn-assets/production/resources/4160bc093503a1b7284955f3a471055f3f635803"</span><span class="p">}</span><span class="w">
+</span><span class="p">{</span><span class="nl">"time"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">,</span><span class="nl">"hash"</span><span class="p">:</span><span class="s2">"dad91b..."</span><span class="p">,</span><span class="nl">"error"</span><span class="p">:</span><span class="s2">"download_failed"</span><span class="p">,</span><span class="nl">"id"</span><span class="p">:</span><span class="s2">"65ef60..."</span><span class="p">,</span><span class="nl">"url"</span><span class="p">:</span><span class="s2">"http://127.0.0.1:0"</span><span class="p">}</span><span class="w">
+</span><span class="p">{</span><span class="nl">"time"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">,</span><span class="nl">"hash"</span><span class="p">:</span><span class="s2">"36c373..."</span><span class="p">,</span><span class="nl">"error"</span><span class="p">:</span><span class="s2">"download_failed"</span><span class="p">,</span><span class="nl">"id"</span><span class="p">:</span><span class="s2">"6bb69d..."</span><span class="p">,</span><span class="nl">"url"</span><span class="p">:</span><span class="s2">"http://127.0.0.1:15000/default/img/steve.png"</span><span class="p">}</span><span class="w">
+
+</span><span class="err">//</span><span class="w"> </span><span class="err">Some</span><span class="w"> </span><span class="err">pack</span><span class="w"> </span><span class="err">requests</span><span class="w"> </span><span class="err">now</span><span class="w"> </span><span class="err">succeed</span><span class="w"> </span><span class="err">(because</span><span class="w"> </span><span class="err">the</span><span class="w"> </span><span class="err">client</span><span class="w"> </span><span class="err">already</span><span class="w"> </span><span class="err">cached</span><span class="w"> </span><span class="err">them),</span><span class="w"> </span><span class="err">while</span><span class="w"> </span><span class="err">some</span><span class="w"> </span><span class="err">pack</span><span class="w"> </span><span class="err">requests</span><span class="w"> </span><span class="err">still</span><span class="w"> </span><span class="err">fail.</span><span class="w">
+</span><span class="err">//</span><span class="w"> </span><span class="err">Thus,</span><span class="w"> </span><span class="err">the</span><span class="w"> </span><span class="err">server</span><span class="w"> </span><span class="err">can</span><span class="w"> </span><span class="err">use</span><span class="w"> </span><span class="err">these</span><span class="w"> </span><span class="err">info</span><span class="w"> </span><span class="err">to</span><span class="w"> </span><span class="err">deduce</span><span class="w"> </span><span class="err">the</span><span class="w"> </span><span class="err">unique</span><span class="w"> </span><span class="s2">"fingerprint"</span><span class="w"> </span><span class="err">belonging</span><span class="w"> </span><span class="err">to</span><span class="w"> </span><span class="err">the</span><span class="w"> </span><span class="err">client.</span><span class="w">
+</span><span class="p">{</span><span class="nl">"time"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">,</span><span class="nl">"hash"</span><span class="p">:</span><span class="s2">"00f8c2..."</span><span class="p">,</span><span class="nl">"error"</span><span class="p">:</span><span class="s2">"download_failed"</span><span class="p">,</span><span class="nl">"id"</span><span class="p">:</span><span class="s2">"6904fd..."</span><span class="p">,</span><span class="nl">"url"</span><span class="p">:</span><span class="s2">"http://127.0.0.1:0"</span><span class="p">}</span><span class="w">
+</span><span class="p">{</span><span class="nl">"time"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">,</span><span class="nl">"hash"</span><span class="p">:</span><span class="s2">"ecb87b..."</span><span class="p">,</span><span class="nl">"error"</span><span class="p">:</span><span class="s2">"download_failed"</span><span class="p">,</span><span class="nl">"id"</span><span class="p">:</span><span class="s2">"1ee63a..."</span><span class="p">,</span><span class="nl">"url"</span><span class="p">:</span><span class="s2">"http://127.0.0.1:0"</span><span class="p">}</span><span class="w">
+</span><span class="p">{</span><span class="nl">"time"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">,</span><span class="nl">"hash"</span><span class="p">:</span><span class="s2">"8f1f93..."</span><span class="p">,</span><span class="nl">"error"</span><span class="p">:</span><span class="s2">"download_failed"</span><span class="p">,</span><span class="nl">"id"</span><span class="p">:</span><span class="s2">"b4f462..."</span><span class="p">,</span><span class="nl">"url"</span><span class="p">:</span><span class="s2">"http://127.0.0.1:0"</span><span class="p">}</span><span class="w">
+</span><span class="p">{</span><span class="nl">"time"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">,</span><span class="nl">"hash"</span><span class="p">:</span><span class="s2">"8a280b..."</span><span class="p">,</span><span class="nl">"error"</span><span class="p">:</span><span class="s2">"download_failed"</span><span class="p">,</span><span class="nl">"id"</span><span class="p">:</span><span class="s2">"f6511e..."</span><span class="p">,</span><span class="nl">"url"</span><span class="p">:</span><span class="s2">"http://127.0.0.1:0"</span><span class="p">}</span><span class="w">
+</span><span class="p">{</span><span class="nl">"time"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">,</span><span class="nl">"hash"</span><span class="p">:</span><span class="s2">"094942..."</span><span class="p">,</span><span class="nl">"file"</span><span class="p">:{</span><span class="nl">"name"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">,</span><span class="nl">"size"</span><span class="p">:</span><span class="mi">222</span><span class="p">},</span><span class="nl">"id"</span><span class="p">:</span><span class="s2">"3dc90e..."</span><span class="p">,</span><span class="nl">"url"</span><span class="p">:</span><span class="s2">"http://127.0.0.1:0"</span><span class="p">}</span><span class="w">
+</span><span class="p">{</span><span class="nl">"time"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">,</span><span class="nl">"hash"</span><span class="p">:</span><span class="s2">"edd1b3..."</span><span class="p">,</span><span class="nl">"error"</span><span class="p">:</span><span class="s2">"download_failed"</span><span class="p">,</span><span class="nl">"id"</span><span class="p">:</span><span class="s2">"d4dbad..."</span><span class="p">,</span><span class="nl">"url"</span><span class="p">:</span><span class="s2">"http://127.0.0.1:0"</span><span class="p">}</span><span class="w">
+</span><span class="p">{</span><span class="nl">"time"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">,</span><span class="nl">"hash"</span><span class="p">:</span><span class="s2">"c395be..."</span><span class="p">,</span><span class="nl">"file"</span><span class="p">:{</span><span class="nl">"name"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">,</span><span class="nl">"size"</span><span class="p">:</span><span class="mi">222</span><span class="p">},</span><span class="nl">"id"</span><span class="p">:</span><span class="s2">"f21c86..."</span><span class="p">,</span><span class="nl">"url"</span><span class="p">:</span><span class="s2">"http://127.0.0.1:0"</span><span class="p">}</span><span class="w">
+</span><span class="p">{</span><span class="nl">"time"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">,</span><span class="nl">"hash"</span><span class="p">:</span><span class="s2">"bb0ecb..."</span><span class="p">,</span><span class="nl">"error"</span><span class="p">:</span><span class="s2">"download_failed"</span><span class="p">,</span><span class="nl">"id"</span><span class="p">:</span><span class="s2">"3bceb1..."</span><span class="p">,</span><span class="nl">"url"</span><span class="p">:</span><span class="s2">"http://127.0.0.1:0"</span><span class="p">}</span><span class="w">
+</span><span class="p">{</span><span class="nl">"time"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">,</span><span class="nl">"hash"</span><span class="p">:</span><span class="s2">"886e5a..."</span><span class="p">,</span><span class="nl">"file"</span><span class="p">:{</span><span class="nl">"name"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">,</span><span class="nl">"size"</span><span class="p">:</span><span class="mi">222</span><span class="p">},</span><span class="nl">"id"</span><span class="p">:</span><span class="s2">"462e33..."</span><span class="p">,</span><span class="nl">"url"</span><span class="p">:</span><span class="s2">"http://127.0.0.1:0"</span><span class="p">}</span><span class="w">
+</span><span class="p">{</span><span class="nl">"time"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">,</span><span class="nl">"hash"</span><span class="p">:</span><span class="s2">"59c04e..."</span><span class="p">,</span><span class="nl">"error"</span><span class="p">:</span><span class="s2">"download_failed"</span><span class="p">,</span><span class="nl">"id"</span><span class="p">:</span><span class="s2">"e9cd17..."</span><span class="p">,</span><span class="nl">"url"</span><span class="p">:</span><span class="s2">"http://127.0.0.1:0"</span><span class="p">}</span><span class="w">
+</span><span class="p">{</span><span class="nl">"time"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">,</span><span class="nl">"hash"</span><span class="p">:</span><span class="s2">"6205f8..."</span><span class="p">,</span><span class="nl">"error"</span><span class="p">:</span><span class="s2">"download_failed"</span><span class="p">,</span><span class="nl">"id"</span><span class="p">:</span><span class="s2">"ad6291..."</span><span class="p">,</span><span class="nl">"url"</span><span class="p">:</span><span class="s2">"http://127.0.0.1:0"</span><span class="p">}</span><span class="w">
+</span><span class="p">{</span><span class="nl">"time"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">,</span><span class="nl">"hash"</span><span class="p">:</span><span class="s2">"604eb8..."</span><span class="p">,</span><span class="nl">"error"</span><span class="p">:</span><span class="s2">"download_failed"</span><span class="p">,</span><span class="nl">"id"</span><span class="p">:</span><span class="s2">"11e2e7..."</span><span class="p">,</span><span class="nl">"url"</span><span class="p">:</span><span class="s2">"http://127.0.0.1:0"</span><span class="p">}</span><span class="w">
+</span><span class="p">{</span><span class="nl">"time"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">,</span><span class="nl">"hash"</span><span class="p">:</span><span class="s2">"bc06b6..."</span><span class="p">,</span><span class="nl">"error"</span><span class="p">:</span><span class="s2">"download_failed"</span><span class="p">,</span><span class="nl">"id"</span><span class="p">:</span><span class="s2">"52bd28..."</span><span class="p">,</span><span class="nl">"url"</span><span class="p">:</span><span class="s2">"http://127.0.0.1:0"</span><span class="p">}</span><span class="w">
+</span><span class="p">{</span><span class="nl">"time"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">,</span><span class="nl">"hash"</span><span class="p">:</span><span class="s2">"49944d..."</span><span class="p">,</span><span class="nl">"error"</span><span class="p">:</span><span class="s2">"download_failed"</span><span class="p">,</span><span class="nl">"id"</span><span class="p">:</span><span class="s2">"b3ffc6..."</span><span class="p">,</span><span class="nl">"url"</span><span class="p">:</span><span class="s2">"http://127.0.0.1:0"</span><span class="p">}</span><span class="w">
+</span><span class="p">{</span><span class="nl">"time"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">,</span><span class="nl">"hash"</span><span class="p">:</span><span class="s2">"c01585..."</span><span class="p">,</span><span class="nl">"file"</span><span class="p">:{</span><span class="nl">"name"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">,</span><span class="nl">"size"</span><span class="p">:</span><span class="mi">222</span><span class="p">},</span><span class="nl">"id"</span><span class="p">:</span><span class="s2">"df57d1..."</span><span class="p">,</span><span class="nl">"url"</span><span class="p">:</span><span class="s2">"http://127.0.0.1:0"</span><span class="p">}</span><span class="w">
+</span><span class="p">{</span><span class="nl">"time"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">,</span><span class="nl">"hash"</span><span class="p">:</span><span class="s2">"efdbf2..."</span><span class="p">,</span><span class="nl">"error"</span><span class="p">:</span><span class="s2">"download_failed"</span><span class="p">,</span><span class="nl">"id"</span><span class="p">:</span><span class="s2">"847629..."</span><span class="p">,</span><span class="nl">"url"</span><span class="p">:</span><span class="s2">"http://127.0.0.1:0"</span><span class="p">}</span><span class="w">
+</span><span class="p">{</span><span class="nl">"time"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">,</span><span class="nl">"hash"</span><span class="p">:</span><span class="s2">"70ff63..."</span><span class="p">,</span><span class="nl">"file"</span><span class="p">:{</span><span class="nl">"name"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">,</span><span class="nl">"size"</span><span class="p">:</span><span class="mi">221</span><span class="p">},</span><span class="nl">"id"</span><span class="p">:</span><span class="s2">"12b105..."</span><span class="p">,</span><span class="nl">"url"</span><span class="p">:</span><span class="s2">"http://127.0.0.1:0"</span><span class="p">}</span><span class="w">
+</span><span class="p">{</span><span class="nl">"time"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">,</span><span class="nl">"hash"</span><span class="p">:</span><span class="s2">"92a99a..."</span><span class="p">,</span><span class="nl">"file"</span><span class="p">:{</span><span class="nl">"name"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">,</span><span class="nl">"size"</span><span class="p">:</span><span class="mi">222</span><span class="p">},</span><span class="nl">"id"</span><span class="p">:</span><span class="s2">"979bb6..."</span><span class="p">,</span><span class="nl">"url"</span><span class="p">:</span><span class="s2">"http://127.0.0.1:0"</span><span class="p">}</span><span class="w">
+</span><span class="p">{</span><span class="nl">"time"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">,</span><span class="nl">"hash"</span><span class="p">:</span><span class="s2">"8d118f..."</span><span class="p">,</span><span class="nl">"error"</span><span class="p">:</span><span class="s2">"download_failed"</span><span class="p">,</span><span class="nl">"id"</span><span class="p">:</span><span class="s2">"610f8a..."</span><span class="p">,</span><span class="nl">"url"</span><span class="p">:</span><span class="s2">"http://127.0.0.1:0"</span><span class="p">}</span><span class="w">
+</span><span class="p">{</span><span class="nl">"time"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">,</span><span class="nl">"hash"</span><span class="p">:</span><span class="s2">"85d027..."</span><span class="p">,</span><span class="nl">"error"</span><span class="p">:</span><span class="s2">"download_failed"</span><span class="p">,</span><span class="nl">"id"</span><span class="p">:</span><span class="s2">"8bddb9..."</span><span class="p">,</span><span class="nl">"url"</span><span class="p">:</span><span class="s2">"http://127.0.0.1:0"</span><span class="p">}</span><span class="w">
+</span><span class="p">{</span><span class="nl">"time"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">,</span><span class="nl">"hash"</span><span class="p">:</span><span class="s2">"60ffe7..."</span><span class="p">,</span><span class="nl">"error"</span><span class="p">:</span><span class="s2">"download_failed"</span><span class="p">,</span><span class="nl">"id"</span><span class="p">:</span><span class="s2">"5ca653..."</span><span class="p">,</span><span class="nl">"url"</span><span class="p">:</span><span class="s2">"http://127.0.0.1:0"</span><span class="p">}</span><span class="w">
+</span><span class="p">{</span><span class="nl">"time"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">,</span><span class="nl">"hash"</span><span class="p">:</span><span class="s2">"9b1bc3..."</span><span class="p">,</span><span class="nl">"error"</span><span class="p">:</span><span class="s2">"download_failed"</span><span class="p">,</span><span class="nl">"id"</span><span class="p">:</span><span class="s2">"6a5186..."</span><span class="p">,</span><span class="nl">"url"</span><span class="p">:</span><span class="s2">"http://127.0.0.1:0"</span><span class="p">}</span><span class="w">
+</span><span class="p">{</span><span class="nl">"time"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">,</span><span class="nl">"hash"</span><span class="p">:</span><span class="s2">"44c064..."</span><span class="p">,</span><span class="nl">"error"</span><span class="p">:</span><span class="s2">"download_failed"</span><span class="p">,</span><span class="nl">"id"</span><span class="p">:</span><span class="s2">"28a765..."</span><span class="p">,</span><span class="nl">"url"</span><span class="p">:</span><span class="s2">"http://127.0.0.1:0"</span><span class="p">}</span><span class="w">
+</span><span class="p">{</span><span class="nl">"time"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">,</span><span class="nl">"hash"</span><span class="p">:</span><span class="s2">"abfe4b..."</span><span class="p">,</span><span class="nl">"error"</span><span class="p">:</span><span class="s2">"download_failed"</span><span class="p">,</span><span class="nl">"id"</span><span class="p">:</span><span class="s2">"8a7cc4..."</span><span class="p">,</span><span class="nl">"url"</span><span class="p">:</span><span class="s2">"http://127.0.0.1:0"</span><span class="p">}</span><span class="w">
+</span><span class="p">{</span><span class="nl">"time"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">,</span><span class="nl">"hash"</span><span class="p">:</span><span class="s2">"239e87..."</span><span class="p">,</span><span class="nl">"error"</span><span class="p">:</span><span class="s2">"download_failed"</span><span class="p">,</span><span class="nl">"id"</span><span class="p">:</span><span class="s2">"ce3af8..."</span><span class="p">,</span><span class="nl">"url"</span><span class="p">:</span><span class="s2">"http://127.0.0.1:0"</span><span class="p">}</span><span class="w">
+</span><span class="p">{</span><span class="nl">"time"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">,</span><span class="nl">"hash"</span><span class="p">:</span><span class="s2">"26d231..."</span><span class="p">,</span><span class="nl">"error"</span><span class="p">:</span><span class="s2">"download_failed"</span><span class="p">,</span><span class="nl">"id"</span><span class="p">:</span><span class="s2">"e300b5..."</span><span class="p">,</span><span class="nl">"url"</span><span class="p">:</span><span class="s2">"http://127.0.0.1:0"</span><span class="p">}</span><span class="w">
+</span><span class="p">{</span><span class="nl">"time"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">,</span><span class="nl">"hash"</span><span class="p">:</span><span class="s2">"67e2d5..."</span><span class="p">,</span><span class="nl">"error"</span><span class="p">:</span><span class="s2">"download_failed"</span><span class="p">,</span><span class="nl">"id"</span><span class="p">:</span><span class="s2">"402e52..."</span><span class="p">,</span><span class="nl">"url"</span><span class="p">:</span><span class="s2">"http://127.0.0.1:0"</span><span class="p">}</span><span class="w">
+
+</span><span class="err">//</span><span class="w"> </span><span class="err">Notice</span><span class="w"> </span><span class="err">that</span><span class="w"> </span><span class="err">the</span><span class="w"> </span><span class="err">server</span><span class="w"> </span><span class="err">doesn't</span><span class="w"> </span><span class="s2">"mark"</span><span class="w"> </span><span class="err">me</span><span class="w"> </span><span class="err">anymore</span><span class="w"> </span><span class="err">because</span><span class="w"> </span><span class="err">the</span><span class="w"> </span><span class="err">client</span><span class="w"> </span><span class="err">has</span><span class="w"> </span><span class="err">already</span><span class="w"> </span><span class="err">cached</span><span class="w"> </span><span class="err">some</span><span class="w"> </span><span class="err">resource</span><span class="w"> </span><span class="err">packs</span><span class="w">
+</span></code></pre></div></div>
+
+<h3 id="toast-notification">Toast notification</h3>
+
+<p>I quickly built a simple Proof of Concept plugin and tried the exploit myself. But actually, it doesn’t fully work yet! Turns out, when the client fails to download a resource pack, Minecraft actually shows a toast notification in the top-right corner.</p>
+
+<p><img src="/assets/img/cytooxien/failed_to_download_msg.png" alt="Failed to download message" /></p>
+
+<p>This is bad because any player can notice that <em>something’s up</em>. So how can we bypass this?</p>
+
+<h3 id="resource-pack-shenanigans">Resource pack shenanigans</h3>
+
+<p>We had a suspicion of how they did it, but to verify it I needed to look inside of Cytooxien’s main resource pack.</p>
+
+<p>I tried to open Cytooxien’s resource pack, but hmm:</p>
+
+<figure class="image-with-caption">
+  <img src="/assets/img/cytooxien/unzip_explorer.png" alt="Windows Explorer can't unzip" />
+  <figcaption><p>Windows Explorer thinks there’s nothing in this zip file</p>
+</figcaption>
+</figure>
+
+<figure class="image-with-caption">
+  <img src="/assets/img/cytooxien/unzip_7zip.png" alt="7zip can't unzip" />
+  <figcaption><p>7zip can’t open this zip file</p>
+</figcaption>
+</figure>
+
+<figure class="image-with-caption">
+  <img src="/assets/img/cytooxien/unzip_linux.png" alt="Linux can't unzip" />
+  <figcaption><p>the <code class="language-plaintext highlighter-rouge">file</code> command also thinks there’s nothing in this zip file</p>
+</figcaption>
+</figure>
+
+<p>Well, the zip file seems to be <em>intentionally broken</em> (persumably by <a href="https://github.com/ComunidadAylas/PackSquash">PackSquash</a>?). This may stop some script kiddies or clueless hackers, but I am different.</p>
+
+<p>By finding the Minecraft code that unzips resource packs, I quickly wrote some code to unzip the resource pack the same way Minecraft does.</p>
+
+<p><em>I am not actually going to post my code here, because it is unethical to steal resource packs without permission, right?</em></p>
+
+<p>So anyway, I got the unzipped Cytooxien’s main resource pack:</p>
+
+<p><img src="/assets/img/cytooxien/unzipped_pack.png" alt="Unzipped pack" /></p>
+
+<p>I opened the language file, and surely enough, I found what I had expected:</p>
+
+<p><img src="/assets/img/cytooxien/lang_overwrite.png" alt="Translation key overwrite" /></p>
+
+<p>They overwrote the toast messages with empty strings! And yes, the resource pack included language files for <strong>all 134 languages</strong> in Minecraft!</p>
+
+<p>The background image of the toast was treated the same way, really. They overwrote the toast background to an transparent png image.</p>
+
+<p><img src="/assets/img/cytooxien/transparent_toast.png" alt="A transparent toast background image" /></p>
+
+<p>Technically the toast message is still there, but <em>you just can’t see it</em>.</p>
+
+<p>And with that, the main part of the exploit is done now! There’s some extra nuanced things that the server is doing, but it is not that relevant right now.</p>
+
+<blockquote>
+  <p><strong>Interesting detail:</strong> By checking the <a href="https://en.wikipedia.org/wiki/Exif">Exif metadata</a> of <code class="language-plaintext highlighter-rouge">toast/system.png</code>, we knew that the exploit was created on <code class="language-plaintext highlighter-rouge">2024:01:24 21:54:47+01:00</code> (on GIMP, Linux). This exploit stayed under the radar for over 1.5 years!</p>
+</blockquote>
+
+<h2 id="reaching-out-to-the-creator">Reaching out to the creator</h2>
+
+<p>After discovering this exploit, we wanted to talk to the creator of this exploit. It took us <em>a lot of tries</em>, including opening a ticket on the discord server, DM-ing multiple admins, but finally we got in touch with the creator of this exploit. Unfortunately, he wanted to remain anonymous and was quite unhappy that we choosed to publish this exploit.</p>
+
+<p>We did know some technical details about this exploit through him, but unfortunately we can’t disclose everything he told us.</p>
+
+<h2 id="theres-more">There’s more???</h2>
+
+<p>There’s still one thing unexplained though - <strong>the resource pack request with the strange url <code class="language-plaintext highlighter-rouge">http://127.0.0.1:15000/default/img/steve.png</code></strong>. When asked, the creator refused to answer about this. Clearly, there’s more we don’t know yet, and we had to figure it out.</p>
+
+<p>It took me an embarrassing amount of time to figure out the true purpose behind this. Turns out, if you search <code class="language-plaintext highlighter-rouge">"15000:/default"</code> on Google, a hacked client named <a href="https://liquidbounce.net/"><strong>LiquidBounce</strong></a> pops up.</p>
+
+<p><img src="/assets/img/cytooxien/liquidbounce.png" alt="LiquidBounce" /></p>
+
+<p>Apparently, when LiquidBounce is running, it exposes <a href="https://github.com/CCBlueX/LiquidBounce/blob/c8a09554bc1a77fecb0a2983b7831fb686fa7120/src/main/kotlin/net/ccbluex/liquidbounce/integration/interop/ClientInteropServer.kt#L47">an http server on port 15000 to serve theme-related files</a>. 🙄 The <code class="language-plaintext highlighter-rouge">steve.png</code> in question is located at <a href="https://github.com/CCBlueX/LiquidBounce/blob/nextgen/src-theme/public/img/steve.png"><code class="language-plaintext highlighter-rouge">LiquidBounce/src-theme/public/img/steve.png</code></a>.</p>
+
+<p>So by checking whether the download succeeds, the server can detect if a player is using LiquidBounce or not. For over a year, LiquidBounce users are being secretly tracked. Truly fascinating and terrifying.</p>
+
+<p><em>P.S. I have skipped over some minor things the server is also doing (e.g. detecting resource pack spoofers, resource pack cache overflow, checksum etc).</em></p>
+
+<h2 id="finale">Finale</h2>
+
+<h3 id="how-can-players-avoid-being-tracked">How can players avoid being tracked?</h3>
+
+<p>If you are doing some <em>shady stuff</em> and don’t want to be tracked by this exploit, here are some steps you can take:</p>
+
+<ul>
+  <li><strong>Use separate Minecraft instances</strong>: For different accounts, use seperate instances to prevent cache sharing. (e.g. Prism Launcher)</li>
+  <li><strong>Clear your resource pack cache</strong>: Regularly delete the contents of <code class="language-plaintext highlighter-rouge">.minecraft/downloads</code> to remove cached packs.</li>
+</ul>
+
+<h3 id="for-liquidbounce-users">For LiquidBounce users</h3>
+
+<p><strong>Update: LiquidBounce has fixed both of these exploits now (see <a href="https://github.com/CCBlueX/LiquidBounce/issues/7007">here</a>).
+Meteor client and Wurst client also implemented a fix for the device fingerprinting exploit as well (see <a href="https://github.com/MeteorDevelopment/meteor-client/commit/e241e7d555cffe7687a045758ae6b8a9dc05a6e8">here</a> and <a href="https://github.com/Wurst-Imperium/Wurst7/issues/1226">here</a>).</strong></p>
+
+<p><strong>Players using those clients should update to the latest version if they do not wish to be tracked.</strong></p>
+
+<h3 id="conclusion">Conclusion</h3>
+
+<p>This exploit has massive implications to both players and server owners. It brings device fingerprinting, a technology mostly seen in browsers and phones, to the Minecraft landscape. It gives servers a powerful way to detect ban evasion or alternative accounts. I hope this post helps raise awareness of the security of resource pack handling and this new meta of device fingerprinting in Minecraft.</p>
+
+<p>We also submitted a private bug report about this technique to the Mojang bug tracker, but so far we received no responses yet.</p>
+
+<p>If you want to see a Proof of Concept of this technique, check out our <a href="https://github.com/ALaggyDev/TrackPack">TrackPack PoC plugin</a>.</p>
+
+<p><strong>Update: NikOverflow created a fabric mod that prevents known client-side exploits such as the <a href="https://wurst.wiki/sign_translation_vulnerability">sign translation vulnerability</a> and of course, our exploits with resource packs. Go take a look if you like! Links: (<a href="https://modrinth.com/mod/exploitpreventer">Modrinth</a>) (<a href="https://github.com/NikOverflow/ExploitPreventer">Github</a>)</strong></p>
+
+<p>Thanks for reading!</p>
+
+<p>Our Github profiles:</p>
+<ul>
+  <li><a href="https://github.com/ALaggyDev">Laggy</a></li>
+  <li><a href="https://github.com/NikOverflow">NikOverflow</a></li>
+</ul>
+
+<p>Or find us on Discord:</p>
+<ul>
+  <li>Laggy: <code class="language-plaintext highlighter-rouge">i_am_sheep</code></li>
+  <li>NikOverflow: <code class="language-plaintext highlighter-rouge">nikoverflow</code></li>
+</ul>
+
+</div>
+
+
+
+
+
+<div class="related">
+  <h2>related posts</h2>
+  <ul class="related-posts">
+    
+      <li>
+        <h3>
+          <a href="/posts/hacking-tp-link-router-en/">
+            (English) Hacking a Chinese TP-Link Router for Fun
+          </a>
+        </h3>
+      </li>
+    
+      <li>
+        <h3>
+          <a href="/posts/hacking-tp-link-router-zh/">
+            (简中) 国行 TP-Link 路由器的漏洞研究
+          </a>
+        </h3>
+      </li>
+    
+      <li>
+        <h3>
+          <a href="/posts/hacking-tp-link-router-zh-tw/">
+            (繁中) 中國版 TP-Link 路由器的漏洞研究
+          </a>
+        </h3>
+      </li>
+    
+  </ul>
+</div>
+
+
+
+
+  
+
+
+
+
+<script>
+  let i = 0;
+  const text = 'How we uncovered a device fingerprinting exploit on cytooxien.net';
+  const speed = parseInt('50');
+  
+  function typeWriter() {
+    if (i < text.length) {
+      document.getElementById('animated-post-description').innerHTML += text.charAt(i);
+      i++;
+      setTimeout(typeWriter, speed);
+    }
+  }
+
+  document.getElementById('animated-post-description').style.display = 'initial';
+  typeWriter();
+
+  // Image modal
+  var $imgs = [];
+  $('img').each(function(idx) {
+    var obj = {
+      src: $(this).attr('src')
+    }
+    $imgs.push(obj);
+    var elem = $(this);
+    $(this).click(function() {
+      $('.modal').magnificPopup('open', idx);
+    });
+  });
+
+  $('.modal').magnificPopup({
+    items: $imgs,
+    type: 'image',
+    closeOnContentClick: true,
+    mainClass: 'mfp-img-mobile',
+    image: {
+      verticalFit: true
+    }
+    
+  });
+</script>
+
+      </div>
+    </main><footer class="site-footer">
+  <div class="wrapper">
+    <div class="credits"><a href="https://github.com/bitbrain/jekyll-dash">dash</a> theme for Jekyll by <a href="https://github.com/bitbrain">bitbrain</a> made with <i class="fas fa-heart"></i><div class="toggleWrapper">
+    <input type="checkbox" class="dn" id="theme-toggle" onclick="modeSwitcher()" checked />
+    <label for="theme-toggle" class="toggle">
+    <span class="toggle__handler">
+      <span class="crater crater--1"></span>
+      <span class="crater crater--2"></span>
+      <span class="crater crater--3"></span>
+    </span>
+        <span class="star star--1"></span>
+        <span class="star star--2"></span>
+        <span class="star star--3"></span>
+        <span class="star star--4"></span>
+        <span class="star star--5"></span>
+        <span class="star star--6"></span>
+    </label>
+</div>
+<script type="text/javascript">
+const theme = localStorage.getItem('theme');
+
+if (theme === "light") {
+    document.documentElement.setAttribute('data-theme', 'light');
+} else {
+    document.documentElement.setAttribute('data-theme', 'dark');
+}
+const userPrefers = getComputedStyle(document.documentElement).getPropertyValue('content');
+
+function activateDarkTheme() {
+    document.getElementById('theme-toggle').checked = true;
+    document.documentElement.setAttribute('data-theme', 'dark');
+    document.documentElement.classList.add('theme--dark');
+    document.documentElement.classList.remove('theme--light');
+	document.getElementById("theme-toggle").className = 'light';
+	window.localStorage.setItem('theme', 'dark');
+}
+
+function activateLightTheme() {
+    document.getElementById('theme-toggle').checked = false;
+    document.documentElement.setAttribute('data-theme', 'light');
+    document.documentElement.classList.add('theme--light');
+    document.documentElement.classList.remove('theme--dark');
+	document.getElementById("theme-toggle").className = 'dark';
+	window.localStorage.setItem('theme', 'light');
+}
+
+if (theme === "dark") {
+    activateDarkTheme();
+} else if (theme === "light") {
+    activateLightTheme();
+} else if  (userPrefers === "light") {
+    activateDarkTheme();
+} else {
+    activateDarkTheme();
+}
+
+function modeSwitcher() {
+	let currentMode = document.documentElement.getAttribute('data-theme');
+	if (currentMode === "dark") {
+	    activateLightTheme();
+	} else {
+	    activateDarkTheme();
+	}
+}
+</script></div>
+  </div>
+</footer>
+
+
+<script>
+      window.FontAwesomeConfig = {
+        searchPseudoElements: true
+      }
+    </script>
+  </body>
+
+</html>

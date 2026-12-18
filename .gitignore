@@ -1,0 +1,7 @@
+target/
+*.log
+.idea/
+*.iml
+.superpowers/
+profiles/
+records/

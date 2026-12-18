@@ -1,0 +1,26 @@
+# AntiHide key catalogue.
+#
+# The built-in catalogue (keys with "builtin: true" in /antihide stats) is
+# compiled into the plugin and updated with every release. This file only holds
+# your overrides and additions; an entry with the same "id" as a built-in key
+# replaces it (use "enabled: false" to drop a key you disagree with).
+#
+# Fields:
+#   id         translation key (for TRANSLATE) or keybind id (for KEYBIND)
+#   mod        short mod id used in alerts, profiles and evidence
+#   label      display name shown in alerts
+#   type       TRANSLATE | KEYBIND
+#   category   HACK | DISALLOWED | UTILITY | INFO
+#   confidence HIGH | MEDIUM | LOW
+#   enabled    true | false (default true)
+#
+# Example:
+#   keys:
+#     - id: key.meteor-client.open-gui
+#       mod: meteor-client
+#       label: Meteor Client
+#       type: KEYBIND
+#       category: HACK
+#       confidence: HIGH
+#       enabled: true
+keys: []

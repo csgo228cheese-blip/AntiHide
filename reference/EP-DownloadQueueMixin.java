@@ -1,0 +1,34 @@
+package com.nikoverflow.exploitpreventer.injection.mixin.vanilla;
+
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.llamalad7.mixinextras.sugar.Local;
+import com.nikoverflow.exploitpreventer.ExploitPreventerMod;
+import com.nikoverflow.exploitpreventer.GlobalState;
+import com.nikoverflow.exploitpreventer.module.Modules;
+import net.minecraft.client.Minecraft;
+import org.spongepowered.asm.mixin.Final;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.injection.At;
+
+import java.nio.file.Path;
+import java.util.UUID;
+
+@Mixin(
+        //? if >= 26.4 {
+        targets = "net.minecraft.client.resources.server.DownloadQueue"
+        //? } else {
+        /*targets = "net.minecraft.server.packs.DownloadQueue"
+        *///? }
+)
+public class DownloadQueueMixin {
+
+    @Shadow @Final private Path cacheDir;
+
+    @SuppressWarnings("UnresolvedMixinReference")
+    @ModifyExpressionValue(method = {"lambda$runDownload$0", "method_55485"}, at = @At(value = "INVOKE", target = "Ljava/nio/file/Path;resolve(Ljava/lang/String;)Ljava/nio/file/Path;"))
+    private Path ep$lambda$runDownload$0(Path original, @Local(argsOnly = true) UUID uuid) {
+        if(GlobalState.DRY_RUN || !ExploitPreventerMod.getInstance().getModuleManager().getModule(Modules.FINGERPRINTING).isEnabled()) return original;
+        return cacheDir.resolve(Minecraft.getInstance().getGameProfile().id().toString()).resolve(uuid.toString());
+    }
+}

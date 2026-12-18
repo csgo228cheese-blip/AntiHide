@@ -1,0 +1,7 @@
+{
+  "modfingerprint.probe.alive":   "MFP_PROBE_pack_loaded",
+  "key.meteor-client.open-gui":   "MFP_PROBE_meteor_open",
+  "key.wurst.zoom":               "MFP_PROBE_wurst_zoom",
+  "key.freecam.toggle":           "MFP_PROBE_freecam_toggle",
+  "key.baritone.toggle":          "MFP_PROBE_baritone_toggle"
+}

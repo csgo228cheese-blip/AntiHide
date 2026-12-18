@@ -1,0 +1,27 @@
+name: AntiHide
+version: '${project.version}'
+main: dev.serverdev.antihide.AntiHidePlugin
+api-version: '1.21'
+authors: [ServerDev]
+description: Client mod and translation-filter detection (AntiHide module of the ServerDev stack)
+load: POSTWORLD
+softdepend: [PacketEvents, AntiCore, floodgate, Geyser-Spigot, AntiCheat, GrimAC]
+commands:
+  antihide:
+    description: AntiHide administration
+    usage: /antihide <status|stats|check|scan|profile|reload>
+    aliases: [ah]
+    permission: antihide.admin
+permissions:
+  antihide.admin:
+    description: Access to /antihide
+    default: op
+  antihide.alerts:
+    description: Receive AntiHide alerts
+    default: op
+  antihide.scan:
+    description: Start an on-demand probe
+    default: op
+  antihide.bypass:
+    description: Player is never probed
+    default: false

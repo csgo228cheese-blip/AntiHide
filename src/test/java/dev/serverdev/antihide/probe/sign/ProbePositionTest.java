@@ -36,7 +36,7 @@ class ProbePositionTest {
     @Test
     void clampsToWorldHeight() {
         assertEquals(0, ProbePosition.chooseY(1, 0, 200, -10, candidate -> true));
-        assertEquals(199, ProbePosition.chooseY(198, 0, 200, 10, candidate -> true));
+        assertEquals(199, ProbePosition.chooseY(190, 0, 200, 10, candidate -> true));
     }
 
     @Test

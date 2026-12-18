@@ -73,11 +73,10 @@ probes:
   # The pack is silent: it carries no visuals and hides the toast the client
   # would otherwise show, so the player cannot tell a check happened.
   pack:
-    # OFF | JOIN | DEFERRED | MANUAL
-    # OFF      - never send it
-    # JOIN     - push on join (resource reload is visible for a moment)
-    # DEFERRED - push only when a cheap signal made the precision worth it
-    # MANUAL   - only from /antihide scan
+    # OFF | JOIN | MANUAL
+    # OFF    - never send it
+    # JOIN   - push after the join delay (resource reload is visible for a moment)
+    # MANUAL - only from /antihide scan
     mode: OFF
     # Required packs are applied without a confirmation screen.
     required: true

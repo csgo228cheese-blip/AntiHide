@@ -163,6 +163,14 @@ public final class SignProbeService {
         }
     }
 
+    /** Restores the block of an answered probe right away (called from the reply handler). */
+    public void finish(Player player) {
+        InFlight inFlight = pending.remove(player.getUniqueId());
+        if (inFlight != null && player.isOnline()) {
+            restore(player, inFlight.location, inFlight.original);
+        }
+    }
+
     public boolean isPending(UUID uuid) {
         return pending.containsKey(uuid);
     }

@@ -172,8 +172,18 @@ public final class ProbeOrchestrator {
                 controlReply = raw;
             }
         }
-        List<KeyObservation> observations = SignResponseEvaluator.evaluate(batch, lines, controlReply, nowTick);
-        observations.forEach(run.session::record);
+        List<KeyObservation> raw = SignResponseEvaluator.evaluate(batch, lines, controlReply, nowTick);
+        boolean packLoaded = run.session.packState() == dev.serverdev.antihide.session.PackState.LOADED;
+        for (int i = 0; i < raw.size(); i++) {
+            KeyObservation observation = raw.get(i);
+            SignalKind kind = observation.kind();
+            if (kind != SignalKind.FILTERED_CONTROL) {
+                String fallback = i < batch.fallbacks().size() ? batch.fallbacks().get(i) : "";
+                kind = dev.serverdev.antihide.probe.pack.PackReplyClassifier.classify(
+                        observation.key(), observation.reply(), fallback, packLoaded);
+            }
+            run.session.record(new KeyObservation(observation.key(), kind, observation.reply(), nowTick));
+        }
         run.session.incrementProbedBatches();
         run.current = null;
         run.nextActionTick = nowTick + config.evaluation().interBatchTicks();

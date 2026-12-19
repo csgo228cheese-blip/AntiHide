@@ -174,9 +174,7 @@ public final class ConfigLoader {
                         grimSec.getBoolean("suppress-native-alerts", false)),
                 new AntiHideConfig.Essentials(
                         essentialsSec.getBoolean("enabled", true),
-                        essentialsSec.getBoolean("capture-native-bans", true),
-                        essentialsSec.getBoolean("ban-on-punish", true),
-                        essentialsSec.getString("ban-duration", "30d")));
+                        essentialsSec.getBoolean("capture-native-bans", true)));
 
         ConfigurationSection alertsSec = section(yaml, "alerts");
         AntiHideConfig.Alerts alerts = new AntiHideConfig.Alerts(

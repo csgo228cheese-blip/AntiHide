@@ -51,6 +51,9 @@ over RCON and the JSON profile in `plugins/AntiHide/profiles/`.
 ## 1.1.0 live validation (2026-12-19)
 
 Server: same clone, plus EssentialsX 2.22.0. Clients: the `ah-test` rig instance.
+Note: the `/antihide ban` and `/antihide unban` commands used in scenarios 5–6 were removed in
+1.1.1; those rows document the underlying Essentials device-ban behaviour, which is now reached
+through staff `/ban` and the blacklist `BAN` action.
 
 | # | Scenario | Result |
 |---|---|---|

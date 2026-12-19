@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1.1
+
+* Removed the `/antihide ban`, `/antihide unban` and `/antihide device` commands added in 1.1.0,
+  their messages and their tab completion, plus the `integrations.essentials.ban-on-punish` and
+  `ban-duration` options. `scoring.punish` again runs `scoring.punish.command` as before.
+* The Essentials device parameter itself is unchanged: staff `/ban` and `/tempban` are mirrored onto
+  the target's device id and another account on a banned device is banned on join; the blacklist
+  `BAN` action bans through Essentials with the entry's duration (empty = permanent).
+
 ## 1.1.0
 
 * **Extraction-protected probe pack** — `probes.pack.protection: OBFUSCATED` (default) stores the

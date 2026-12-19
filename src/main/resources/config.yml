@@ -166,17 +166,14 @@ integrations:
     # scoring.punish: AntiCheat owns alerts, VL, history and punishments.
     suppress-native-alerts: false
   essentials:
-    # Ban through EssentialsX (IEssentials user lookup + the same server ban list
-    # its /ban commands use). Requires the Essentials plugin; a missing plugin
+    # Extend the EssentialsX ban system with the device identifier as a third
+    # ban parameter (next to account and IP). Bans go through the EssentialsX
+    # API and the same server ban list its /ban commands use; a missing plugin
     # falls back to the vanilla ban list.
     enabled: true
-    # Mirror /ban and /tempban run by staff into device bans, so the third
-    # identifier (device) is attached even when staff ban by hand.
+    # Mirror /ban and /tempban (in-game, console, RCON) onto the target's
+    # device id, and ban another account that joins on a banned device.
     capture-native-bans: true
-    # When scoring.punish is enabled, ban through Essentials with the duration
-    # below instead of running scoring.punish.command.
-    ban-on-punish: true
-    ban-duration: "30d"
 
 alerts:
   permission: antihide.alerts

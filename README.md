@@ -116,18 +116,14 @@ See [`docs/DETECTION.md`](docs/DETECTION.md) for the exact rules and
 ### EssentialsX bans with the device id
 
 With `integrations.essentials.enabled` and the cache fingerprint enabled, the device id becomes the
-third ban identifier next to account and IP:
+third ban parameter next to account and IP:
 
-* `/antihide ban <player> [duration] [reason...]` bans through EssentialsX (`IEssentials` user
-  lookup + the same server ban list its `/ban` uses), kicks the player and stores a device ban.
-* Automatic punishment (`scoring.punish.enabled`) bans through Essentials with
-  `integrations.essentials.ban-duration` and stores the device ban.
 * Staff `/ban` and `/tempban` (in-game, console, RCON, other plugins) are detected by polling the
   ban list and mirrored to the target's device id when it is known.
+* The blacklist `BAN` action bans through EssentialsX (`IEssentials` user lookup + the same server
+  ban list its `/ban` uses) and stores the device ban.
 * On join, a player whose device id has an active device ban is banned through Essentials with the
   original reason and expiry and kicked.
-* `/antihide unban <player>` lifts the account ban and the device bans linked to that account;
-  `/antihide device <player>` shows the id, the accounts seen on it and an active ban.
 
 See [`docs/ESSENTIALS.md`](docs/ESSENTIALS.md) for the flow and data files, and
 [`docs/PRIVACY.md`](docs/PRIVACY.md) for the privacy gate.
@@ -167,10 +163,8 @@ See [`docs/ESSENTIALS.md`](docs/ESSENTIALS.md) for the flow and data files, and
 | `fingerprint.cache.acknowledge-privacy` | false | required to enable the cache fingerprint |
 | `fingerprint.cache.enroll` | true | enroll a new device by sending real pack URLs once |
 | `fingerprint.cache.packs` | `[]` | fixed packs `{uuid, sha1, url}` |
-| `integrations.essentials.enabled` | true | ban through EssentialsX when present |
+| `integrations.essentials.enabled` | true | add the device id as a third ban parameter |
 | `integrations.essentials.capture-native-bans` | true | mirror staff /ban and /tempban to device bans |
-| `integrations.essentials.ban-on-punish` | true | automatic punishment bans through Essentials |
-| `integrations.essentials.ban-duration` | `30d` | duration for `/antihide ban` and punishment |
 | `scoring.alert-suspicious` | true | alert on SUSPICIOUS |
 | `scoring.alert-cooldown-seconds` | 120 | per-player alert cooldown |
 | `scoring.punish.enabled` | false | opt-in punishment for CONFIRMED_CHEAT |
@@ -217,9 +211,6 @@ See [`docs/GRIM.md`](docs/GRIM.md) for the contract and the public `AntiHideApi`
 | `/antihide profile <player>` | `antihide.admin` | write and print the JSON profile path |
 | `/antihide whitelist <add\|remove\|list\|enable\|disable> [mod]` | `antihide.admin` | manage the strict whitelist |
 | `/antihide blacklist <add\|remove\|list> [mod] [action] [duration] [reason...]` | `antihide.admin` | manage blacklisted mods |
-| `/antihide ban <player> [duration] [reason...]` | `antihide.admin` | EssentialsX ban + device ban |
-| `/antihide unban <player>` | `antihide.admin` | lift the account ban and its device bans |
-| `/antihide device <player>` | `antihide.admin` | device id, accounts on it, active device ban |
 | `/antihide reload` | `antihide.admin` | reload `config.yml`, `keys.yml`, `mods.yml`, `messages.yml` |
 
 `antihide.bypass` (default `false`) excludes a player from every probe. The console receives alerts

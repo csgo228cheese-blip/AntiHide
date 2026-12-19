@@ -86,8 +86,7 @@ public record AntiHideConfig(
     public record Integrations(Grim grim, Essentials essentials) {
     }
 
-    public record Essentials(boolean enabled, boolean captureNativeBans, boolean banOnPunish,
-                             String banDuration) {
+    public record Essentials(boolean enabled, boolean captureNativeBans) {
     }
 
     public record Grim(boolean enabled, boolean suppressNativeAlerts) {

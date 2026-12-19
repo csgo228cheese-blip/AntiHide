@@ -4,12 +4,10 @@ import dev.serverdev.antihide.AntiHidePlugin;
 import dev.serverdev.antihide.eval.Classification;
 import dev.serverdev.antihide.eval.Evidence;
 import dev.serverdev.antihide.integration.BanDuration;
-import dev.serverdev.antihide.integration.DeviceBanStore;
 import dev.serverdev.antihide.policy.ModPolicy;
 import dev.serverdev.antihide.session.ClientSession;
 import dev.serverdev.antihide.session.SessionSnapshot;
 import org.bukkit.Bukkit;
-import org.bukkit.OfflinePlayer;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
@@ -21,12 +19,11 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.UUID;
 
 public final class AntiHideCommand implements CommandExecutor, TabCompleter {
 
     private static final List<String> SUBCOMMANDS = List.of("status", "stats", "check", "scan", "profile",
-            "whitelist", "blacklist", "ban", "unban", "device", "reload");
+            "whitelist", "blacklist", "reload");
 
     private final AntiHidePlugin plugin;
 
@@ -57,9 +54,6 @@ public final class AntiHideCommand implements CommandExecutor, TabCompleter {
             case "profile" -> profile(sender, args);
             case "whitelist" -> whitelist(sender, args);
             case "blacklist" -> blacklist(sender, args);
-            case "ban" -> ban(sender, args);
-            case "unban" -> unban(sender, args);
-            case "device" -> device(sender, args);
             case "reload" -> reload(sender);
             default -> sender.sendMessage(plugin.messages().get("usage"));
         }
@@ -222,66 +216,6 @@ public final class AntiHideCommand implements CommandExecutor, TabCompleter {
         }
     }
 
-    private void ban(CommandSender sender, String[] args) {
-        if (args.length < 2) {
-            sender.sendMessage(plugin.messages().get("usage"));
-            return;
-        }
-        String target = args[1];
-        String duration = plugin.config().integrations().essentials().banDuration();
-        int reasonStart = 2;
-        if (args.length > 2 && BanDuration.isValid(args[2]) && !args[2].isBlank()) {
-            duration = args[2];
-            reasonStart = 3;
-        }
-        String reason = args.length > reasonStart
-                ? String.join(" ", Arrays.copyOfRange(args, reasonStart, args.length))
-                : "Banned by AntiHide";
-        if (plugin.banPlayer(target, duration, reason)) {
-            sender.sendMessage(plugin.messages().get("banned", Map.of(
-                    "player", target, "duration", duration.isBlank() ? "permanent" : duration, "reason", reason)));
-        } else {
-            sender.sendMessage(plugin.messages().get("ban-failed", Map.of("player", target)));
-        }
-    }
-
-    private void unban(CommandSender sender, String[] args) {
-        if (args.length < 2) {
-            sender.sendMessage(plugin.messages().get("usage"));
-            return;
-        }
-        if (plugin.unbanPlayer(args[1])) {
-            sender.sendMessage(plugin.messages().get("unbanned", Map.of("player", args[1])));
-        } else {
-            sender.sendMessage(plugin.messages().get("unban-none", Map.of("player", args[1])));
-        }
-    }
-
-    private void device(CommandSender sender, String[] args) {
-        if (args.length < 2) {
-            sender.sendMessage(plugin.messages().get("usage"));
-            return;
-        }
-        OfflinePlayer offline = Bukkit.getOfflinePlayer(args[1]);
-        UUID uuid = offline == null ? null : offline.getUniqueId();
-        String device = uuid == null ? null : plugin.deviceStore().deviceOf(uuid);
-        if (device == null) {
-            sender.sendMessage(plugin.messages().get("no-device", Map.of("player", args[1])));
-            return;
-        }
-        List<String> accounts = plugin.deviceStore().accountsOf(device).stream()
-                .map(id -> {
-                    String name = plugin.deviceStore().nameOf(id);
-                    return name == null ? id.toString() : name;
-                }).toList();
-        DeviceBanStore.BanRecord ban = plugin.deviceBanStore().active(device, System.currentTimeMillis());
-        sender.sendMessage(plugin.messages().get("device-info", Map.of(
-                "player", args[1],
-                "device", device,
-                "accounts", String.join(", ", accounts),
-                "banned", ban == null ? "no" : "yes (" + ban.reason + ")")));
-    }
-
     private void reload(CommandSender sender) {
         plugin.reloadPlugin();
         sender.sendMessage(plugin.messages().get("reloaded", Map.of(
@@ -315,8 +249,7 @@ public final class AntiHideCommand implements CommandExecutor, TabCompleter {
             if (sub.equals("blacklist")) {
                 return filterPrefix(List.of("add", "remove", "list"), args[1]);
             }
-            if (sub.equals("ban") || sub.equals("unban") || sub.equals("device")
-                    || sub.equals("stats") || sub.equals("check") || sub.equals("scan")
+            if (sub.equals("stats") || sub.equals("check") || sub.equals("scan")
                     || sub.equals("profile")) {
                 List<String> names = new ArrayList<>();
                 for (Player player : Bukkit.getOnlinePlayers()) {

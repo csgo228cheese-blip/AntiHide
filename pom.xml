@@ -6,7 +6,7 @@
 
     <groupId>dev.serverdev</groupId>
     <artifactId>antihide</artifactId>
-    <version>1.1.0</version>
+    <version>1.1.1</version>
     <packaging>jar</packaging>
     <name>AntiHide</name>
     <description>Client mod and translation-filter detection for Paper 1.21.11</description>

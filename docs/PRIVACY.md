@@ -20,8 +20,8 @@ rules. AntiHide therefore:
   administrator also enables the Essentials integration (`docs/ESSENTIALS.md`), and stores the
   device id together with the account names seen on it in `devices.json` / `device-bans.json`;
 * documents it as "not for bans by itself": a device ban mirrors a ban the server already issued
-  for the account (explicit `/antihide ban`, automatic punishment, or a staff `/ban`), and only
-  extends that ban to other accounts seen on the same device.
+  for the account (automatic punishment through the blacklist, or a staff `/ban` / `/tempban`), and
+  only extends that ban to other accounts seen on the same device.
 
 Deleting `devices.json` and `device-bans.json` (with the plugin stopped) forgets every device link
 and device ban; accounts already banned stay banned in the server ban list.

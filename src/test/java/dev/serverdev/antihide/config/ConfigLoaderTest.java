@@ -27,8 +27,6 @@ class ConfigLoaderTest {
         assertEquals(100, config.evaluation().joinDelayTicks());
         assertTrue(config.integrations().essentials().enabled());
         assertTrue(config.integrations().essentials().captureNativeBans());
-        assertTrue(config.integrations().essentials().banOnPunish());
-        assertEquals("30d", config.integrations().essentials().banDuration());
         assertTrue(config.fingerprint().cache().enroll());
     }
 

@@ -12,7 +12,7 @@ class CommandArgumentsTest {
     @Test
     void subcommandsMatchDocumentation() {
         assertEquals(List.of("status", "stats", "check", "scan", "profile", "whitelist", "blacklist",
-                "ban", "unban", "device", "reload"), AntiHideCommand.subcommands());
+                "reload"), AntiHideCommand.subcommands());
     }
 
     @Test

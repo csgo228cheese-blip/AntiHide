@@ -365,9 +365,8 @@ public final class AntiHidePlugin extends JavaPlugin implements Listener {
                         policyPunished = true;
                     }
                     case BAN -> {
-                        String duration = worst.duration().isBlank()
-                                ? config().integrations().essentials().banDuration() : worst.duration();
-                        policyPunished = banPlayer(session.name(), duration, "[AntiHide] " + worst.reason());
+                        policyPunished = banPlayer(session.name(), worst.duration(),
+                                "[AntiHide] " + worst.reason());
                     }
                     default -> {
                         // ALERT is emitted by the classification alert above.
@@ -408,16 +407,8 @@ public final class AntiHidePlugin extends JavaPlugin implements Listener {
         }
     }
 
-    /** Punishes a confirmed cheat: Essentials ban when available and configured, else the command. */
+    /** Runs the configured punishment command for a confirmed cheat. */
     private void punish(ClientSession session) {
-        if (config().integrations().essentials().enabled()
-                && config().integrations().essentials().banOnPunish()) {
-            String duration = config().integrations().essentials().banDuration();
-            String reason = "[AntiHide] Cheat client detected";
-            if (banPlayer(session.name(), duration, reason)) {
-                return;
-            }
-        }
         String command = config().scoring().punishCommand().replace("%player%", session.name());
         getServer().getScheduler().runTask(this,
                 () -> Bukkit.dispatchCommand(Bukkit.getConsoleSender(), command));
@@ -427,7 +418,7 @@ public final class AntiHidePlugin extends JavaPlugin implements Listener {
      * Bans an account through EssentialsX (same ban list its commands use) and mirrors the ban onto
      * the account's device id, so other accounts on the same device are banned on join.
      */
-    public boolean banPlayer(String name, String duration, String reason) {
+    private boolean banPlayer(String name, String duration, String reason) {
         long millis = BanDuration.parseMillis(duration);
         if (millis < 0) {
             millis = 0;
@@ -458,31 +449,6 @@ public final class AntiHidePlugin extends JavaPlugin implements Listener {
             online.kick(Component.text("[AntiHide] " + reason));
         }
         return true;
-    }
-
-    /** Lifts the account ban and any device ban attached to that account. */
-    public boolean unbanPlayer(String name) {
-        OfflinePlayer offline = Bukkit.getOfflinePlayer(name);
-        UUID uuid = offline == null ? null : offline.getUniqueId();
-        boolean account = false;
-        if (config().integrations().essentials().enabled() && essentials.isAvailable()) {
-            account = essentials.unban(name);
-        } else {
-            BanList list = Bukkit.getServer().getBanList(BanList.Type.NAME);
-            if (list.isBanned(name)) {
-                list.pardon(name);
-                account = true;
-            }
-        }
-        int deviceBans = 0;
-        if (deviceBanStore != null && uuid != null) {
-            deviceBans += deviceBanStore.removeByAccount(uuid);
-            String device = deviceStore == null ? null : deviceStore.deviceOf(uuid);
-            if (device != null && deviceBanStore.removeByDevice(device)) {
-                deviceBans++;
-            }
-        }
-        return account || deviceBans > 0;
     }
 
     private void onDevice(UUID uuid, String device) {
@@ -605,18 +571,6 @@ public final class AntiHidePlugin extends JavaPlugin implements Listener {
     public void setModPolicy(ModPolicy policy) {
         modPolicy = policy;
         policy.save(new File(getDataFolder(), "mods.yml"));
-    }
-
-    public DeviceStore deviceStore() {
-        return deviceStore;
-    }
-
-    public DeviceBanStore deviceBanStore() {
-        return deviceBanStore;
-    }
-
-    public EssentialsIntegration essentials() {
-        return essentials;
     }
 
     private final class Transport implements ProbeOrchestrator.Transport {

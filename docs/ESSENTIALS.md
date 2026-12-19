@@ -1,37 +1,33 @@
-# EssentialsX integration: bans with the device identifier
+# EssentialsX integration: the device identifier as a third ban parameter
 
 EssentialsX has no dedicated ban API: `/ban` and `/tempban` resolve the user through
 `IEssentials#getUser`, add an entry to the server `BanList`, and kick the player with an
 Essentials-formatted message. AntiHide uses the same path through the Essentials API and adds the
-cache-fingerprint device id as a **third ban identifier** next to account and IP:
+cache-fingerprint device id as a **third ban parameter** next to account and IP:
 
-| Identifier | Stored in | Written by |
+| Parameter | Stored in | Written by |
 |---|---|---|
-| account name | `banned-players.json` (server ban list) | `EssentialsIntegration.banUntil` |
+| account name | `banned-players.json` (server ban list) | EssentialsX `/ban`, `/tempban` |
 | IP | `banned-ips.json` | EssentialsX `/banip` (untouched) |
 | device id | `plugins/AntiHide/device-bans.json` | AntiHide |
 
-## How a ban propagates
+## How the device parameter is attached
 
-1. **Explicit ban** — `/antihide ban <player> [duration] [reason...]`:
-   resolves the player through Essentials, writes the name ban (same list as Essentials), kicks the
-   player, and if the account has a known device id stores a device ban with the same expiry.
-2. **Automatic punishment** — when `scoring.punish.enabled` is true and
-   `integrations.essentials.ban-on-punish` is true (default), a `CONFIRMED_CHEAT` result bans through
-   Essentials with `integrations.essentials.ban-duration` instead of running `scoring.punish.command`.
-   The device ban is stored the same way.
-3. **Staff ban outside AntiHide** — the server ban list is polled every 5 seconds
-   (`integrations.essentials.capture-native-bans`). A new entry whose target has a known device id is
-   mirrored into `device-bans.json` with the entry's reason and expiry. Polling covers in-game commands,
-   console, RCON, and other plugins; none of them fire a ban event.
-4. **Join enforcement** — after the cache probe on join, if the player's device id has an active
+1. **Staff ban** — the server ban list is polled every 5 seconds
+   (`integrations.essentials.capture-native-bans`). A new entry whose target has a known device id
+   is mirrored into `device-bans.json` with the entry's reason and expiry. Polling covers in-game
+   commands, console, RCON, and other plugins; none of them fire a ban event.
+2. **Blacklist `BAN` action** — a blacklisted mod with action `BAN` bans through Essentials
+   (`banUntil`: Essentials user lookup + the same server ban list) and stores the device ban with
+   the entry's duration.
+3. **Join enforcement** — after the cache probe on join, if the player's device id has an active
    device ban, the account is banned through Essentials with the original reason and expiry and
    kicked. This is what catches an alt account on the same computer.
 
 ```text
-/antihide ban ooooomagad 30d Cheat client detected
-  -> banned-players.json: oooomagad  (source AntiHide, 30d)
-  -> device-bans.json: "3": { reason, expires: now+30d, account: ooooomagad }
+staff: /ban ooooomagad cheat
+  -> banned-players.json: oooomagad (reason "cheat")
+  -> ban-list poll -> device-bans.json: "3": { reason: "cheat", expires: ... }
 
 alt account joins on the same computer
   -> cache probe: mask 3 -> device "3"
@@ -53,20 +49,8 @@ never fingerprinted.
 integrations:
   essentials:
     enabled: true
-    capture-native-bans: true   # mirror /ban, /tempban run by anyone into device bans
-    ban-on-punish: true         # scoring.punish bans via Essentials + device
-    ban-duration: "30d"         # used by /antihide ban and automatic punishment
+    capture-native-bans: true   # mirror /ban, /tempban onto the target's device id
 ```
-
-## Commands
-
-| Command | Permission | Description |
-|---|---|---|
-| `/antihide ban <player> [duration] [reason...]` | `antihide.admin` | Essentials ban + device ban |
-| `/antihide unban <player>` | `antihide.admin` | lifts the account ban and the device bans attached to it |
-| `/antihide device <player>` | `antihide.admin` | device id, accounts seen on it, active device ban |
-
-`/antihide unban` does not know about IP bans (EssentialsX still owns those).
 
 ## Privacy
 

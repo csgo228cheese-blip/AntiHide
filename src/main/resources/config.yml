@@ -94,6 +94,14 @@ probes:
     # Hide the toast and empty the pack-related translations. Leave this on:
     # without it the player sees a plaque appear in the top-right corner.
     silent: true
+    # OBFUSCATED | NONE
+    # OBFUSCATED stores the pack with local headers stripped, XORed central
+    # checksums, a fake signature prefix and invalid disk numbers. Minecraft
+    # reads it through the central directory; common unpackers reject it. This
+    # is extraction protection (PackSquash-style), not encryption: the client
+    # must be able to read every file, so perfect secrecy is impossible
+    # without a client mod. Use NONE only for debugging.
+    protection: OBFUSCATED
 
   # Send a pack URL that points at the player's own machine. Only LiquidBounce
   # Nextgen keeps a local HTTP server on port 15000; a normal client fails the

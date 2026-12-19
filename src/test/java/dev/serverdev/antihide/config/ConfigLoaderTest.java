@@ -18,6 +18,7 @@ class ConfigLoaderTest {
         assertEquals(40, config.probes().sign().timeoutTicks());
         assertEquals("key.forward", config.probes().sign().controlKey());
         assertEquals(PackMode.OFF, config.probes().pack().mode());
+        assertEquals(PackProtection.OBFUSCATED, config.probes().pack().protection());
         assertFalse(config.probes().anvil().enabled());
         assertFalse(config.probes().localhost().enabled());
         assertFalse(config.fingerprint().cache().enabled());

@@ -73,7 +73,8 @@ public final class PackShimService implements Listener {
 
     private void ensurePack(List<ProbeKey> keys) {
         if (packBytes == null) {
-            packBytes = PackBuilder.build(keys, config.probes().pack().silent());
+            packBytes = PackBuilder.build(keys, config.probes().pack().silent(),
+                    config.probes().pack().protection());
             sha1 = PackBuilder.sha1(packBytes);
             http = new PackHttpServer(config.probes().pack().bind(), config.probes().pack().port(),
                     config.probes().pack().publicUrl());

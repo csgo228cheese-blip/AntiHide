@@ -1,5 +1,6 @@
 package dev.serverdev.antihide.probe.pack;
 
+import dev.serverdev.antihide.config.PackProtection;
 import dev.serverdev.antihide.keys.Confidence;
 import dev.serverdev.antihide.keys.KeyType;
 import dev.serverdev.antihide.keys.ModCategory;
@@ -8,11 +9,13 @@ import org.junit.jupiter.api.Test;
 
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
-import java.io.ByteArrayInputStream;
+
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
+import java.io.ByteArrayInputStream;
+import java.io.InputStream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
@@ -32,14 +35,23 @@ class PackBuilderTest {
             "Freecam", KeyType.KEYBIND, ModCategory.DISALLOWED, Confidence.HIGH, true);
 
     private static Map<String, byte[]> entries(byte[] zip) throws Exception {
-        Map<String, byte[]> map = new java.util.LinkedHashMap<>();
-        try (ZipInputStream in = new ZipInputStream(new ByteArrayInputStream(zip))) {
-            ZipEntry entry;
-            while ((entry = in.getNextEntry()) != null) {
-                map.put(entry.getName(), in.readAllBytes());
+        java.nio.file.Path file = java.nio.file.Files.createTempFile("antihide-pack", ".zip");
+        try {
+            java.nio.file.Files.write(file, zip);
+            Map<String, byte[]> map = new java.util.LinkedHashMap<>();
+            try (java.util.zip.ZipFile archive = new java.util.zip.ZipFile(file.toFile())) {
+                var enumeration = archive.entries();
+                while (enumeration.hasMoreElements()) {
+                    java.util.zip.ZipEntry entry = enumeration.nextElement();
+                    try (InputStream in = archive.getInputStream(entry)) {
+                        map.put(entry.getName(), in.readAllBytes());
+                    }
+                }
             }
+            return map;
+        } finally {
+            java.nio.file.Files.deleteIfExists(file);
         }
-        return map;
     }
 
     @Test
@@ -109,6 +121,45 @@ class PackBuilderTest {
         assertEquals(40, PackBuilder.sha1(first).length());
     }
 
+    @Test
+    void obfuscatedPackIsNotAStreamableZip() throws Exception {
+        byte[] archive = PackBuilder.build(List.of(METEOR), true, PackProtection.OBFUSCATED);
+
+        int entries = 0;
+        try (ZipInputStream in = new ZipInputStream(new ByteArrayInputStream(archive))) {
+            while (in.getNextEntry() != null) {
+                entries++;
+            }
+        } catch (RuntimeException rejected) {
+            return;
+        }
+        assertEquals(0, entries, "a streaming unzip must not list the entries");
+        assertTrue(archive.length > 4);
+        assertEquals('P', (char) archive[0]);
+        assertEquals('K', (char) archive[1]);
+    }
+
+    @Test
+    void unobfuscatedPackIsAStreamableZip() throws Exception {
+        byte[] archive = PackBuilder.build(List.of(METEOR), true, PackProtection.NONE);
+
+        int entries = 0;
+        try (ZipInputStream in = new ZipInputStream(new ByteArrayInputStream(archive))) {
+            while (in.getNextEntry() != null) {
+                entries++;
+            }
+        }
+        assertEquals(ToastSilencer.LANGUAGES.size() + 2, entries);
+    }
+
+    @Test
+    void protectionChangesTheBytesButKeepsTheContent() throws Exception {
+        byte[] plain = PackBuilder.build(List.of(METEOR), true, PackProtection.NONE);
+        byte[] protectedPack = PackBuilder.build(List.of(METEOR), true, PackProtection.OBFUSCATED);
+
+        assertNotEquals(PackBuilder.sha1(plain), PackBuilder.sha1(protectedPack));
+        assertEquals(entries(plain).keySet(), entries(protectedPack).keySet());
+    }
     @Test
     void canaryIsAlwaysPresent() throws Exception {
         byte[] zip = PackBuilder.build(List.of(), true);

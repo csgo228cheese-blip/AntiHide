@@ -81,6 +81,13 @@ public final class ConfigLoader {
             }
         }
         String bind = nonBlank(packSec.getString("bind", "0.0.0.0"), "0.0.0.0");
+        PackProtection protection = PackProtection.OBFUSCATED;
+        String rawProtection = packSec.getString("protection", "OBFUSCATED");
+        try {
+            protection = PackProtection.valueOf(rawProtection.trim().toUpperCase(Locale.ROOT));
+        } catch (RuntimeException error) {
+            warnings.add("probes.pack.protection '" + rawProtection + "' is invalid; using OBFUSCATED");
+        }
         AntiHideConfig.Pack pack = new AntiHideConfig.Pack(
                 mode,
                 packSec.getBoolean("required", true),
@@ -89,7 +96,8 @@ public final class ConfigLoader {
                 packSec.getString("public-url", ""),
                 clamp(packSec.getInt("wait-timeout-ticks", 200), 20, 2400),
                 packSec.getBoolean("keep-after-probe", true),
-                packSec.getBoolean("silent", true));
+                packSec.getBoolean("silent", true),
+                protection);
 
         ConfigurationSection stealthSec = section(probes, "stealth");
         AntiHideConfig.Stealth stealth = new AntiHideConfig.Stealth(

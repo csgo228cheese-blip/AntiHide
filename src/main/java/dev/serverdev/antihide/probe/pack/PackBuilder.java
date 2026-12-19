@@ -1,5 +1,6 @@
 package dev.serverdev.antihide.probe.pack;
 
+import dev.serverdev.antihide.config.PackProtection;
 import dev.serverdev.antihide.keys.KeyType;
 import dev.serverdev.antihide.keys.ProbeKey;
 
@@ -38,11 +39,17 @@ public final class PackBuilder {
     public static final int TOAST_HEIGHT = 32;
 
     private static final long FIXED_TIME = 1_700_000_000_000L;
+    /** Stable seed: the same catalogue produces the same protected bytes and SHA-1. */
+    private static final long OBFUSCATION_SEED = 0x5EED_1234_ABCDL;
 
     private PackBuilder() {
     }
 
     public static byte[] build(List<ProbeKey> keys, boolean silent) {
+        return build(keys, silent, PackProtection.OBFUSCATED);
+    }
+
+    public static byte[] build(List<ProbeKey> keys, boolean silent, PackProtection protection) {
         Map<String, String> lang = new LinkedHashMap<>();
         lang.put(CANARY_KEY, CANARY_VALUE);
         for (ProbeKey key : keys) {
@@ -61,16 +68,28 @@ public final class PackBuilder {
         String meta = "{\"pack\":{\"pack_format\":64,\"supported_formats\":{\"min_inclusive\":1,"
                 + "\"max_inclusive\":999},\"min_format\":[1,0],\"max_format\":[999,0],\"description\":\"\"}}";
 
+        List<ObfuscatedZipWriter.Entry> entries = new java.util.ArrayList<>();
+        entries.add(new ObfuscatedZipWriter.Entry("pack.mcmeta", meta.getBytes(StandardCharsets.UTF_8)));
+        for (String language : ToastSilencer.LANGUAGES) {
+            entries.add(new ObfuscatedZipWriter.Entry("assets/minecraft/lang/" + language + ".json",
+                    langJson.getBytes(StandardCharsets.UTF_8)));
+        }
+        if (silent) {
+            try {
+                entries.add(new ObfuscatedZipWriter.Entry(TOAST_TEXTURE, transparentToast()));
+            } catch (IOException error) {
+                throw new IllegalStateException("Could not build the probe pack", error);
+            }
+        }
+
+        if (protection == PackProtection.OBFUSCATED) {
+            return ObfuscatedZipWriter.write(entries, OBFUSCATION_SEED);
+        }
         try {
             ByteArrayOutputStream buffer = new ByteArrayOutputStream(256 * 1024);
             try (ZipOutputStream zip = new ZipOutputStream(buffer)) {
-                put(zip, "pack.mcmeta", meta.getBytes(StandardCharsets.UTF_8));
-                for (String language : ToastSilencer.LANGUAGES) {
-                    put(zip, "assets/minecraft/lang/" + language + ".json",
-                            langJson.getBytes(StandardCharsets.UTF_8));
-                }
-                if (silent) {
-                    put(zip, TOAST_TEXTURE, transparentToast());
+                for (ObfuscatedZipWriter.Entry entry : entries) {
+                    put(zip, entry.name(), entry.data());
                 }
             }
             return buffer.toByteArray();

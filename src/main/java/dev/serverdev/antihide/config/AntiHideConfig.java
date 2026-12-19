@@ -52,7 +52,7 @@ public record AntiHideConfig(
     }
 
     public record Pack(PackMode mode, boolean required, String bind, int port, String publicUrl,
-                       int waitTimeoutTicks, boolean keepAfterProbe, boolean silent) {
+                       int waitTimeoutTicks, boolean keepAfterProbe, boolean silent, PackProtection protection) {
     }
 
     public record Localhost(boolean enabled, int port, int timeoutTicks) {

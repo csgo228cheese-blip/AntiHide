@@ -81,7 +81,10 @@ switch ($Action) {
         $joined = $false
         $deadline = (Get-Date).AddSeconds($JoinTimeoutSec)
         do {
-            if ((Get-OnlinePlayers) -contains $Account) { $joined = $true; break }
+            try {
+                $probe = Invoke-Rcon "data get entity $Account Pos"
+                if ($probe -match 'following entity data') { $joined = $true; break }
+            } catch { }
             Start-Sleep -Seconds 2
         } while ((Get-Date) -lt $deadline)
         Write-RigLog ("joined={0}" -f $joined)

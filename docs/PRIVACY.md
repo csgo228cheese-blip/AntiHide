@@ -16,8 +16,15 @@ rules. AntiHide therefore:
 * ships it disabled;
 * refuses to enable it unless `fingerprint.cache.acknowledge-privacy: true`;
 * refuses to enable it without the silent pack (otherwise the failed probe shows a toast);
-* never uses the mask for classification, alerts or punishment — it is stored in the session only;
-* documents it as "not for bans".
+* never uses the mask for classification or alerts — it only feeds device bans when the
+  administrator also enables the Essentials integration (`docs/ESSENTIALS.md`), and stores the
+  device id together with the account names seen on it in `devices.json` / `device-bans.json`;
+* documents it as "not for bans by itself": a device ban mirrors a ban the server already issued
+  for the account (explicit `/antihide ban`, automatic punishment, or a staff `/ban`), and only
+  extends that ban to other accounts seen on the same device.
+
+Deleting `devices.json` and `device-bans.json` (with the plugin stopped) forgets every device link
+and device ban; accounts already banned stay banned in the server ban list.
 
 ## Localhost URL (`probes.localhost`)
 

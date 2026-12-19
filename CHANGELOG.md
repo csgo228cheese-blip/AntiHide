@@ -1,5 +1,32 @@
 # Changelog
 
+## 1.1.0
+
+* **Extraction-protected probe pack** — `probes.pack.protection: OBFUSCATED` (default) stores the
+  generated pack as a non-conformant ZIP that Minecraft reads through the central directory while
+  `Expand-Archive`, `tar` and Python `zipfile` reject it: empty local headers with deflated data,
+  XORed central checksums, invalid disk numbers, a fake signature prefix and fixed timestamps for a
+  stable SHA-1. `NONE` keeps the plain ZIP for debugging. Obfuscation (PackSquash `disregard`-style),
+  not encryption: the vanilla client must read every file without a mod.
+* **Mod whitelist and blacklist (`mods.yml`)** — strict whitelist (a detected mod outside `allowed`
+  is a violation; whitelisted mods are ignored completely) and blacklist entries with their own
+  action (`ALERT`, `KICK`, `BAN`), duration and reason. A blacklisted mod's resolved key confirms
+  `CONFIRMED_CHEAT` without a second signal. Commands `/antihide whitelist …` and
+  `/antihide blacklist …` persist changes to `mods.yml`.
+* **Cache-fingerprint device service** — TrackPack-style probe activated by the privacy gate:
+  packs are pushed one at a time (the 1.21.11 client drops earlier pushes of a burst), a cached
+  pack answers `SUCCESSFULLY_LOADED`/`DISCARDED`, a missing one `FAILED_DOWNLOAD`, a new device is
+  enrolled by sending real pack URLs for half of the packs once. Device ids and account links are
+  stored in `devices.json`.
+* **EssentialsX bans with the device id** — `/antihide ban|unban|device`, automatic punishment and
+  staff `/ban`/`/tempban` narrowing through the Essentials API and the server ban list; device bans
+  in `device-bans.json`; on-join enforcement bans another account seen on a banned device.
+* **Join delay** default raised from 40 to 100 ticks so the client finishes loading before the pack
+  push (a push in the first seconds after join was observed to be ignored).
+* 152 unit tests (29 new: obfuscated pack reader, mod policy, ban duration, device and device-ban
+  stores, cache fingerprint enrolment). Live validation with EssentialsX 2.22.0 on Paper 1.21.11
+  in `docs/VALIDATION.md`.
+
 ## 1.0.0
 
 First release.

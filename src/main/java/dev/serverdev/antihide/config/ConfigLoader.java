@@ -29,7 +29,7 @@ public final class ConfigLoader {
 
         ConfigurationSection eval = section(yaml, "evaluation");
         AntiHideConfig.Evaluation evaluation = new AntiHideConfig.Evaluation(
-                clamp(eval.getInt("join-delay-ticks", 40), 0, 1200),
+                clamp(eval.getInt("join-delay-ticks", 100), 0, 1200),
                 clamp(eval.getInt("budget-millis", 2), 0, 20),
                 clamp(eval.getInt("max-concurrent-players", 8), 1, 256),
                 clampD(eval.getDouble("min-tps", 16.0), 0.0, 20.0),

@@ -10,7 +10,7 @@ enabled: true
 evaluation:
   # No probe is sent for this long after the player joins. The client needs
   # the configuration phase (brand, channels, known packs) to finish first.
-  join-delay-ticks: 40
+  join-delay-ticks: 100
   # Soft main-thread budget for one orchestrator pass over every online player.
   # When it is exceeded the remaining players are handled on the next tick.
   budget-millis: 2

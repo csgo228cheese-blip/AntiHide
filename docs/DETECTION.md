@@ -66,7 +66,20 @@ verdict on its own.
 
 * One alert per player per `scoring.alert-cooldown-seconds` (120 s by default).
 * `scoring.punish.enabled` defaults to `false`. When enabled, the command runs only for
-  `CONFIRMED_CHEAT`; `%player%` is replaced.
+  `CONFIRMED_CHEAT`; `%player%` is replaced. With the Essentials integration enabled and
+  `integrations.essentials.ban-on-punish: true` (default) the punishment is an Essentials ban with
+  `ban-duration` and the account's device id (see `docs/ESSENTIALS.md`) instead of the command.
 * When AntiCheat accepts the flag and `integrations.grim.suppress-native-alerts` is `true`, AntiHide
   stops sending its own alert and skips `scoring.punish`: AntiCheat owns alerts, VL, history and
   punishments.
+
+## Mod lists (`mods.yml`)
+
+| List | Effect on the classification |
+|---|---|
+| `whitelist.enabled: true`, mod not in `allowed` | `not-whitelisted:<mod>` evidence; at least `CONFIRMED_MOD` (unless already `CONFIRMED_CHEAT`/`EVASION`) |
+| `whitelist.enabled: true`, mod in `allowed` | Its resolved keys are skipped: not counted as a mod, not evidence, not an independent signal |
+| blacklist entry for a resolved mod | `blacklist:<mod>` evidence; `CONFIRMED_CHEAT` even with a single resolved key (unless `EVASION`) |
+| policy action `ALERT` | The escalated class triggers the normal alert |
+| policy action `KICK` | Player kicked with the violation reason |
+| policy action `BAN` | Account banned through Essentials (or the vanilla ban list) + device ban, using the entry duration or `integrations.essentials.ban-duration` |

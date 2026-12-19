@@ -47,3 +47,33 @@ over RCON and the JSON profile in `plugins/AntiHide/profiles/`.
 * A client with `after-accept` resource-pack state: the shim applied automatically on later joins of
   the same instance after one manual "Proceed" click; a fresh profile sees the vanilla required-pack
   screen once (documented in `docs/VECTORS.md`).
+
+## 1.1.0 live validation (2026-12-19)
+
+Server: same clone, plus EssentialsX 2.22.0. Clients: the `ah-test` rig instance.
+
+| # | Scenario | Result |
+|---|---|---|
+| 1 | Obfuscated probe pack (`protection: OBFUSCATED`) on a real 1.21.11 client | pack `LOADED`; shim keys resolve (`PACK_SHIM`); no plaque in the corner |
+| 2 | Reading the same pack with desktop tools | `Expand-Archive`: "Split or spanned archives are not supported"; `tar`: no entries; Python `zipfile`: `BadZipFile: File name in directory 'pack.mcmeta' and header b'' differ`; Java `ZipFile` (what Minecraft uses) reads every entry |
+| 3 | Cache fingerprint, first join | 4 dead-URL packs: `FAILED_DOWNLOAD` for all → mask 0 → enrolment of two real packs (`SUCCESSFULLY_LOADED`) |
+| 4 | Cache fingerprint, next join | two cached packs `SUCCESSFULLY_LOADED`, two `FAILED_DOWNLOAD` → mask 3 → device `3` stored in `devices.json` |
+| 5 | `/antihide ban ooooomagad 1h test-ban` | ban list entry "banned by AntiHide: test-ban"; `device-bans.json` linked to device `3` with 1h expiry |
+| 6 | `/antihide unban ooooomagad` | account pardoned, device ban removed |
+| 7 | Native console/RCON `ban ooooomagad native3` | ban-list poll mirrored it to device `3` (`source: Essentials`) |
+| 8 | Account pardoned via Essentials `/unban`, client rejoins | device ban re-applied: "Device 3 is banned (native3): banning ooooomagad", Essentials ban + kick, 0 players online |
+| 9 | Strict whitelist with `voicechat` allowed | `CLEAN` (whitelisted mod ignored) |
+| 10 | Whitelist enabled, `voicechat` removed | `CONFIRMED_MOD` with `not-whitelisted: voicechat` |
+| 11 | Blacklist `voicechat` action `KICK` | player kicked with "[AntiHide] Blacklisted mod" |
+
+Issues found live and fixed in this pass:
+
+* A burst of four cache-probe pushes in one tick only produced a status for the last pack; the probe
+  now pushes one pack at a time and continues on each final status.
+* On 1.21.11 a *cached* pack reports ACCEPTED → DOWNLOADED → SUCCESSFULLY_LOADED (no network), not
+  DISCARDED; the handler now counts SUCCESSFULLY_LOADED/DISCARDED as a cache hit and
+  FAILED_DOWNLOAD/INVALID_URL/DECLINED/FAILED_RELOAD as a miss.
+* RCON and console bans do not fire `PlayerCommandPreprocessEvent`/`ServerCommandEvent` in Paper, so
+  native-ban capture uses a 5-second ban-list poll instead.
+* A shim pack pushed ~2 s after join was sometimes ignored by the client (still loading the world);
+  the default join delay is now 100 ticks.

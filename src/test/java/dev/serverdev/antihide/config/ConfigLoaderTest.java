@@ -24,7 +24,7 @@ class ConfigLoaderTest {
         assertFalse(config.fingerprint().cache().enabled());
         assertFalse(config.scoring().punishEnabled());
         assertTrue(config.integrations().grim().enabled());
-        assertEquals(40, config.evaluation().joinDelayTicks());
+        assertEquals(100, config.evaluation().joinDelayTicks());
         assertTrue(config.integrations().essentials().enabled());
         assertTrue(config.integrations().essentials().captureNativeBans());
         assertTrue(config.integrations().essentials().banOnPunish());

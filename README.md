@@ -4,8 +4,10 @@ Server-side **client mod and translation-filter detection** for **Paper 1.21.11*
 client's own language and keybind tables which mods it has, without any client-side mod: a phantom
 sign (MC-265322), an optional anvil fallback, an optional silent probe pack, and the passive signals
 every client already sends (brand, channels, known packs). Results are classified with evidence and
-forwarded to AntiCheat as one external check. AntiHide never modifies the world and never cancels
-gameplay packets.
+forwarded to AntiCheat as one external check. Server-side mod whitelist/blacklist policies turn a
+detection into an alert, kick or ban, and the cache-fingerprint device id extends EssentialsX bans
+with a third identifier so alt accounts on the same computer are banned on join. AntiHide never
+modifies the world and never cancels gameplay packets.
 
 AntiHide is the client-identification module of the ServerDev stack. Like AntiBaritone it is
 standalone and only shares the PacketEvents runtime:
@@ -25,6 +27,7 @@ standalone and only shares the PacketEvents runtime:
 * Java 21
 * PacketEvents 2.15.1 (installed as a server plugin)
 * Optional: AntiCheat with the external-check API for alert forwarding
+* Optional: EssentialsX for bans (a missing plugin falls back to the vanilla ban list)
 * Optional: Floodgate/Geyser (Bedrock players are excluded when present)
 
 ## Build
@@ -33,21 +36,22 @@ standalone and only shares the PacketEvents runtime:
 mvn clean package
 ```
 
-The plugin is written to `target/AntiHide-1.0.0.jar`.
+The plugin is written to `target/AntiHide-1.1.0.jar`.
 
 ```bash
 mvn test
 ```
 
-123 unit tests covering NBT encoding for both protocol branches, batch/nonce matching, key parsing,
-the classifier and alert policy, the pack builder and its state machine, the cache bit mask, brand
-rules, the orchestrator state machine and the Grim bridge.
+152 unit tests covering NBT encoding for both protocol branches, batch/nonce matching, key parsing,
+the classifier and alert policy, the pack builder (including the extraction-protected ZIP reader),
+mod whitelist/blacklist policy, the cache fingerprint state machine and device stores, the
+orchestrator state machine and the Grim bridge.
 
 ## Install
 
-1. Put `packetevents-spigot-2.15.1.jar` and `AntiHide-1.0.0.jar` in `plugins/`.
-2. Restart the server. `plugins/AntiHide/config.yml`, `keys.yml` and `messages.yml` are created on
-   first start.
+1. Put `packetevents-spigot-2.15.1.jar` and `AntiHide-1.1.0.jar` in `plugins/`.
+2. Restart the server. `plugins/AntiHide/config.yml`, `keys.yml`, `mods.yml` and `messages.yml` are
+   created on first start.
 3. Give staff `antihide.alerts`; the console receives alerts by default.
 4. Optional AntiCheat: add a group with `checks: ["AntiHide"]` to `plugins/AntiCheat/punishments.yml`.
 
@@ -70,7 +74,13 @@ The player is probed once after `evaluation.join-delay-ticks`:
   probed keys themselves. With it, a shim value proves the pack applied and nothing filtered it, the
   mod's own label proves the mod won over the pack, and a missing canary means the pack was bypassed.
   The pack carries no visuals, blanks the resource-pack notification strings and ships a transparent
-  toast sprite, so the player sees no plaque.
+  toast sprite, so the player sees no plaque. With `probes.pack.protection: OBFUSCATED` (default) the
+  pack is stored as an extraction-protected ZIP: local headers carry no names, sizes or checksums,
+  central checksums are XORed, disk numbers are invalid and a fake signature prefix is prepended.
+  Minecraft reads it through the central directory; `Expand-Archive`, `tar`, Python `zipfile` and
+  similar tools reject it. This is obfuscation in the spirit of PackSquash's `disregard` level, not
+  encryption: the vanilla client must be able to read every file without a mod, so perfect secrecy
+  is impossible server-side.
 * **Passive signals** — `minecraft:brand`, `minecraft:register` channels and the configuration-phase
   known packs. Hard-coded spoof brands and a `vanilla` brand with Fabric channels are flagged.
 * **Optional privacy vectors** (off by default) — a localhost pack URL for LiquidBounce Nextgen and a
@@ -91,6 +101,36 @@ The player is probed once after `evaluation.join-delay-ticks`:
 See [`docs/DETECTION.md`](docs/DETECTION.md) for the exact rules and
 [`docs/VECTORS.md`](docs/VECTORS.md) for every vector and its limits, and
 [`docs/VALIDATION.md`](docs/VALIDATION.md) for the live runs on Paper 1.21.11.
+
+### Mod lists (`mods.yml`)
+
+* **Strict whitelist** (`whitelist.enabled: true`): any detected mod that is not in `whitelist.allowed`
+  is a violation (default action `ALERT`; `KICK` and `BAN` available). Whitelisted mods are ignored
+  completely: their resolved keys are not evidence.
+* **Blacklist**: a mod with its own action, reason and optional duration. A resolved key of a
+  blacklisted mod confirms `CONFIRMED_CHEAT` even without a second signal.
+* Managed in game with `/antihide whitelist …` and `/antihide blacklist …`; changes are saved to
+  `mods.yml` immediately. `KICK` kicks the player with the reason; `BAN` uses the Essentials
+  integration (or the vanilla ban list when Essentials is absent).
+
+### EssentialsX bans with the device id
+
+With `integrations.essentials.enabled` and the cache fingerprint enabled, the device id becomes the
+third ban identifier next to account and IP:
+
+* `/antihide ban <player> [duration] [reason...]` bans through EssentialsX (`IEssentials` user
+  lookup + the same server ban list its `/ban` uses), kicks the player and stores a device ban.
+* Automatic punishment (`scoring.punish.enabled`) bans through Essentials with
+  `integrations.essentials.ban-duration` and stores the device ban.
+* Staff `/ban` and `/tempban` (in-game, console, RCON, other plugins) are detected by polling the
+  ban list and mirrored to the target's device id when it is known.
+* On join, a player whose device id has an active device ban is banned through Essentials with the
+  original reason and expiry and kicked.
+* `/antihide unban <player>` lifts the account ban and the device bans linked to that account;
+  `/antihide device <player>` shows the id, the accounts seen on it and an active ban.
+
+See [`docs/ESSENTIALS.md`](docs/ESSENTIALS.md) for the flow and data files, and
+[`docs/PRIVACY.md`](docs/PRIVACY.md) for the privacy gate.
 
 ## Configuration
 
@@ -117,6 +157,7 @@ See [`docs/DETECTION.md`](docs/DETECTION.md) for the exact rules and
 | `probes.pack.wait-timeout-ticks` | 200 | wait for `SUCCESSFULLY_LOADED` |
 | `probes.pack.keep-after-probe` | true | keep the pack applied |
 | `probes.pack.silent` | true | blank notification strings + transparent toast sprite |
+| `probes.pack.protection` | `OBFUSCATED` | `OBFUSCATED` (extraction-protected ZIP) or `NONE` (debug) |
 | `probes.localhost.enabled` | false | localhost pack URL probe |
 | `probes.localhost.port` | 15000 | LiquidBounce local HTTP port |
 | `probes.known-packs.enabled` | true | known-pack signal |
@@ -124,7 +165,12 @@ See [`docs/DETECTION.md`](docs/DETECTION.md) for the exact rules and
 | `probes.stealth.allow-without-pack` | false | allow localhost/cache probes without the silent pack |
 | `fingerprint.cache.enabled` | false | cache fingerprint (device id) |
 | `fingerprint.cache.acknowledge-privacy` | false | required to enable the cache fingerprint |
+| `fingerprint.cache.enroll` | true | enroll a new device by sending real pack URLs once |
 | `fingerprint.cache.packs` | `[]` | fixed packs `{uuid, sha1, url}` |
+| `integrations.essentials.enabled` | true | ban through EssentialsX when present |
+| `integrations.essentials.capture-native-bans` | true | mirror staff /ban and /tempban to device bans |
+| `integrations.essentials.ban-on-punish` | true | automatic punishment bans through Essentials |
+| `integrations.essentials.ban-duration` | `30d` | duration for `/antihide ban` and punishment |
 | `scoring.alert-suspicious` | true | alert on SUSPICIOUS |
 | `scoring.alert-cooldown-seconds` | 120 | per-player alert cooldown |
 | `scoring.punish.enabled` | false | opt-in punishment for CONFIRMED_CHEAT |
@@ -169,7 +215,12 @@ See [`docs/GRIM.md`](docs/GRIM.md) for the contract and the public `AntiHideApi`
 | `/antihide check <player>` | `antihide.admin` | evidence list for the last classification |
 | `/antihide scan <player>` | `antihide.scan` | start an on-demand probe run |
 | `/antihide profile <player>` | `antihide.admin` | write and print the JSON profile path |
-| `/antihide reload` | `antihide.admin` | reload `config.yml`, `keys.yml`, `messages.yml` |
+| `/antihide whitelist <add\|remove\|list\|enable\|disable> [mod]` | `antihide.admin` | manage the strict whitelist |
+| `/antihide blacklist <add\|remove\|list> [mod] [action] [duration] [reason...]` | `antihide.admin` | manage blacklisted mods |
+| `/antihide ban <player> [duration] [reason...]` | `antihide.admin` | EssentialsX ban + device ban |
+| `/antihide unban <player>` | `antihide.admin` | lift the account ban and its device bans |
+| `/antihide device <player>` | `antihide.admin` | device id, accounts on it, active device ban |
+| `/antihide reload` | `antihide.admin` | reload `config.yml`, `keys.yml`, `mods.yml`, `messages.yml` |
 
 `antihide.bypass` (default `false`) excludes a player from every probe. The console receives alerts
 by default; staff need `antihide.alerts` for chat alerts.

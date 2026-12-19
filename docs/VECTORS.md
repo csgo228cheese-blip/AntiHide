@@ -52,6 +52,17 @@ the probed translation keys plus a canary, empty strings for the resource-pack n
 a fully transparent system toast sprite, so no plaque appears in the corner when the pack loads or
 when a later probe pack fails.
 
+**Extraction protection** (`probes.pack.protection: OBFUSCATED`, default): the archive is written by
+`ObfuscatedZipWriter`, modelled on PackSquash's `disregard` conformance level. Local file headers
+carry no name, sizes or checksum and claim STORED while the data is deflated; central directory
+checksums are XORed with a seed-derived key, disk numbers are invalid, and the archive starts with a
+fake end-of-central-directory signature. Minecraft reads the pack through the central directory
+(verified live on 1.21.11: the pack loads and shim values resolve); `Expand-Archive` fails with
+"Split or spanned archives are not supported", `tar` lists nothing and Python `zipfile` refuses to
+read entries ("File name in directory … and header b'' differ"), although central directory names
+remain listable — they must be, for the client. This is obfuscation, not encryption; true encryption
+is impossible server-side without a client mod, because vanilla Minecraft must read every file.
+
 | Response with pack `LOADED` | Meaning |
 |---|---|
 | shim value (`PACK_SHIM`) | pack applied, key not filtered, mod not installed |
@@ -101,10 +112,15 @@ warning).
 
 ## 6. Cache fingerprint — off by default, privacy-gated
 
-TrackPack technique: fixed pack ids/SHA-1 with a dead URL; the cached pack answers DISCARDED (bit 1),
-a missing one FAILED_DOWNLOAD (bit 0). Requires `fingerprint.cache.acknowledge-privacy: true`, the
-silent pack, and at least one configured pack. It is a device identifier, not a cheat signal: it is
-never used for classification, alerts or punishment. See `docs/PRIVACY.md`.
+TrackPack technique: fixed pack ids/SHA-1 with a dead URL. Verified on 1.21.11: a cached pack goes
+ACCEPTED → DOWNLOADED → SUCCESSFULLY_LOADED without network access, a missing one ends in
+FAILED_DOWNLOAD (DISCARDED is still treated as cached). Packs must be pushed one at a time — a burst
+of four pushes in one tick only produced a status for the last pack. A new device (mask 0) is
+enrolled by sending real URLs for half of the packs once; the next join yields a non-zero mask.
+Requires `fingerprint.cache.acknowledge-privacy: true`, the silent pack, and at least one configured
+pack. It is a device identifier, not a cheat signal: it is never used for classification, alerts or
+punishment, only for device bans when Essentials integration is enabled (`docs/ESSENTIALS.md`). See
+`docs/PRIVACY.md`.
 
 ## Verified limitations
 

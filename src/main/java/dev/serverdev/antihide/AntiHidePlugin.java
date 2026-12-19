@@ -60,6 +60,7 @@ import java.util.Date;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
@@ -100,6 +101,7 @@ public final class AntiHidePlugin extends JavaPlugin implements Listener {
     private DeviceBanStore deviceBanStore;
     private EssentialsIntegration essentials;
     private CacheFingerprintService cacheFingerprint;
+    private final Set<String> seenBanKeys = ConcurrentHashMap.newKeySet();
     private volatile long tick;
 
     @Override
@@ -116,6 +118,7 @@ public final class AntiHidePlugin extends JavaPlugin implements Listener {
         deviceStore = new DeviceStore(new File(getDataFolder(), "devices.json"));
         deviceBanStore = new DeviceBanStore(new File(getDataFolder(), "device-bans.json"));
         essentials = new EssentialsIntegration(this);
+        primeSeenBans();
         bedrock = new BedrockDetector();
         sessions.clear();
         grim = new GrimIntegration(this);
@@ -216,6 +219,9 @@ public final class AntiHidePlugin extends JavaPlugin implements Listener {
         }
         if (cacheFingerprint != null) {
             cacheFingerprint.tick(current);
+        }
+        if (current % 100 == 0) {
+            pollBans();
         }
         if (orchestrator != null) {
             orchestrator.onTick(current);
@@ -497,59 +503,53 @@ public final class AntiHidePlugin extends JavaPlugin implements Listener {
         }
     }
 
-    /** Mirrors a staff /ban or /tempban into a device ban when the target's device is known. */
-    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-    public void onCommand(PlayerCommandPreprocessEvent event) {
-        if (!config().integrations().essentials().enabled()
-                || !config().integrations().essentials().captureNativeBans()) {
-            return;
-        }
-        String message = event.getMessage();
-        if (message == null || message.isEmpty()) {
-            return;
-        }
-        String[] parts = message.substring(1).trim().split("\\s+");
-        if (parts.length < 2) {
-            return;
-        }
-        String base = parts[0].toLowerCase(java.util.Locale.ROOT);
-        int colon = base.indexOf(':');
-        if (colon >= 0) {
-            base = base.substring(colon + 1);
-        }
-        boolean temp = base.equals("tempban") || base.equals("tban");
-        if (!base.equals("ban") && !temp) {
-            return;
-        }
-        String target = parts[1];
-        String duration = temp && parts.length > 2 ? parts[2] : "";
-        getServer().getScheduler().runTask(this, () -> {
-            BanEntry entry = Bukkit.getServer().getBanList(BanList.Type.NAME).getBanEntry(target);
-            if (entry == null) {
-                return;
+    /**
+     * Polls the server ban list (the same list EssentialsX /ban writes to) for bans that were not
+     * there on the previous poll, and mirrors each new ban onto the target's device id. Polling
+     * covers console, RCON, in-game commands and other plugins, none of which fire a ban event.
+     */
+    private void pollBans() {
+        BanList list = Bukkit.getServer().getBanList(BanList.Type.NAME);
+        Set<String> present = new java.util.HashSet<>();
+        for (Object raw : list.getBanEntries()) {
+            BanEntry entry = (BanEntry) raw;
+            String key = entry.getTarget() + "|" + entry.getCreated() + "|" + entry.getExpiration();
+            present.add(key);
+            if (seenBanKeys.add(key) && config().integrations().essentials().enabled()
+                    && config().integrations().essentials().captureNativeBans()) {
+                mirrorBan(entry);
             }
-            OfflinePlayer offline = Bukkit.getOfflinePlayer(target);
-            if (offline == null) {
-                return;
-            }
-            String device = deviceStore.deviceOf(offline.getUniqueId());
-            if (device == null) {
-                return;
-            }
-            long expires = entry.getExpiration() == null ? 0L : entry.getExpiration().getTime();
-            if (expires == 0L && !duration.isBlank()) {
-                long millis = BanDuration.parseMillis(duration);
-                if (millis > 0) {
-                    expires = System.currentTimeMillis() + millis;
-                }
-            }
-            deviceBanStore.add(device, offline.getUniqueId(), target,
-                    entry.getReason() == null ? "Banned" : entry.getReason(), "Essentials", expires,
-                    System.currentTimeMillis());
-            getLogger().info("Mirrored Essentials ban of " + target + " to device " + device);
-        });
+        }
+        seenBanKeys.retainAll(present);
     }
 
+    private void mirrorBan(BanEntry entry) {
+        String target = entry.getTarget();
+        OfflinePlayer offline = Bukkit.getOfflinePlayer(target);
+        if (offline == null) {
+            return;
+        }
+        String device = deviceStore == null ? null : deviceStore.deviceOf(offline.getUniqueId());
+        if (config().debug().logProbePayloads()) {
+            getLogger().info("ban poll: target=" + target + " reason=" + entry.getReason() + " device=" + device);
+        }
+        if (device == null) {
+            return;
+        }
+        long expires = entry.getExpiration() == null ? 0L : entry.getExpiration().getTime();
+        deviceBanStore.add(device, offline.getUniqueId(), target,
+                entry.getReason() == null ? "Banned" : entry.getReason(), "Essentials", expires,
+                System.currentTimeMillis());
+        getLogger().info("Mirrored Essentials ban of " + target + " to device " + device);
+    }
+
+    private void primeSeenBans() {
+        seenBanKeys.clear();
+        for (Object raw : Bukkit.getServer().getBanList(BanList.Type.NAME).getBanEntries()) {
+            BanEntry entry = (BanEntry) raw;
+            seenBanKeys.add(entry.getTarget() + "|" + entry.getCreated() + "|" + entry.getExpiration());
+        }
+    }
     public void reloadPlugin() {
         reloadConfig();
         reloadConfigs();

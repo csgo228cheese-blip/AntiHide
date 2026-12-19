@@ -12,10 +12,16 @@ import dev.serverdev.antihide.config.PackMode;
 import dev.serverdev.antihide.eval.AlertPolicy;
 import dev.serverdev.antihide.eval.Classification;
 import dev.serverdev.antihide.eval.ClientClassifier;
+import dev.serverdev.antihide.fingerprint.CacheFingerprintService;
+import dev.serverdev.antihide.fingerprint.DeviceStore;
+import dev.serverdev.antihide.integration.BanDuration;
 import dev.serverdev.antihide.integration.BedrockDetector;
+import dev.serverdev.antihide.integration.DeviceBanStore;
+import dev.serverdev.antihide.integration.EssentialsIntegration;
 import dev.serverdev.antihide.integration.GrimIntegration;
 import dev.serverdev.antihide.keys.KeyCatalog;
 import dev.serverdev.antihide.keys.ProbeKey;
+import dev.serverdev.antihide.policy.ModPolicy;
 import dev.serverdev.antihide.probe.ProbeOrchestrator;
 import dev.serverdev.antihide.probe.SignalKind;
 import dev.serverdev.antihide.probe.anvil.AnvilProbeService;
@@ -28,16 +34,21 @@ import dev.serverdev.antihide.session.ClientSession;
 import dev.serverdev.antihide.session.SessionRegistry;
 import dev.serverdev.antihide.session.SessionSnapshot;
 import dev.serverdev.antihide.text.Messages;
+import org.bukkit.BanList;
+import org.bukkit.BanEntry;
 import org.bukkit.Bukkit;
+import org.bukkit.OfflinePlayer;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.plugin.ServicePriority;
 import org.bukkit.plugin.java.JavaPlugin;
+import net.kyori.adventure.text.Component;
 
 import java.io.File;
 import java.io.IOException;
@@ -45,6 +56,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Comparator;
+import java.util.Date;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -83,6 +95,11 @@ public final class AntiHidePlugin extends JavaPlugin implements Listener {
     private PacketListenerCommon signToken;
     private PacketListenerCommon passiveToken;
     private PacketListenerCommon anvilToken;
+    private volatile ModPolicy modPolicy = ModPolicy.empty();
+    private DeviceStore deviceStore;
+    private DeviceBanStore deviceBanStore;
+    private EssentialsIntegration essentials;
+    private CacheFingerprintService cacheFingerprint;
     private volatile long tick;
 
     @Override
@@ -91,8 +108,14 @@ public final class AntiHidePlugin extends JavaPlugin implements Listener {
         if (!new File(getDataFolder(), "keys.yml").exists()) {
             saveResource("keys.yml", false);
         }
+        if (!new File(getDataFolder(), "mods.yml").exists()) {
+            saveResource("mods.yml", false);
+        }
         messages = new Messages(this);
         reloadConfigs();
+        deviceStore = new DeviceStore(new File(getDataFolder(), "devices.json"));
+        deviceBanStore = new DeviceBanStore(new File(getDataFolder(), "device-bans.json"));
+        essentials = new EssentialsIntegration(this);
         bedrock = new BedrockDetector();
         sessions.clear();
         grim = new GrimIntegration(this);
@@ -113,6 +136,8 @@ public final class AntiHidePlugin extends JavaPlugin implements Listener {
                 + " keys, sign probe " + (config().probes().sign().enabled() ? "on" : "off")
                 + ", pack " + config().probes().pack().mode()
                 + ", anvil " + (config().probes().anvil().enabled() ? "on" : "off")
+                + ", mods policy " + (modPolicy.whitelistEnabled() ? "whitelist" : "blacklist only")
+                + ", Essentials " + (essentials.isAvailable() ? "active" : "unavailable")
                 + ", AntiCheat " + grim.status());
     }
 
@@ -134,8 +159,13 @@ public final class AntiHidePlugin extends JavaPlugin implements Listener {
                 config().probes().knownPacks().enabled());
         packShim = new PackShimService(this, sessions, config());
         anvil = new AnvilProbeService(this);
-        orchestrator = new ProbeOrchestrator(config(), keys, new Transport(), this::onClassified);
+        orchestrator = new ProbeOrchestrator(config(), keys, new Transport(), this::onClassified,
+                this::modPolicy);
         alertPolicy = new AlertPolicy(config().scoring());
+        if (config().fingerprint().cache().enabled()) {
+            cacheFingerprint = new CacheFingerprintService(this, config());
+            getServer().getPluginManager().registerEvents(cacheFingerprint, this);
+        }
         grim.reload(config().integrations().grim().enabled(),
                 config().integrations().grim().suppressNativeAlerts());
 
@@ -184,6 +214,9 @@ public final class AntiHidePlugin extends JavaPlugin implements Listener {
         if (packShim != null) {
             packShim.tick(current);
         }
+        if (cacheFingerprint != null) {
+            cacheFingerprint.tick(current);
+        }
         if (orchestrator != null) {
             orchestrator.onTick(current);
         }
@@ -202,6 +235,13 @@ public final class AntiHidePlugin extends JavaPlugin implements Listener {
                 begin(player, false);
             }
         }, Math.max(1L, delay));
+        if (cacheFingerprint != null) {
+            getServer().getScheduler().runTaskLater(this, () -> {
+                if (player.isOnline()) {
+                    cacheFingerprint.probe(player, currentTick(), device -> onDevice(player.getUniqueId(), device));
+                }
+            }, Math.max(1L, delay + 60L));
+        }
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
@@ -218,6 +258,9 @@ public final class AntiHidePlugin extends JavaPlugin implements Listener {
         }
         if (packShim != null) {
             packShim.forget(player.getUniqueId());
+        }
+        if (cacheFingerprint != null) {
+            cacheFingerprint.forget(player.getUniqueId());
         }
         CompletableFuture<Classification> future = scanFutures.remove(player.getUniqueId());
         if (future != null) {
@@ -302,10 +345,32 @@ public final class AntiHidePlugin extends JavaPlugin implements Listener {
                 alert(session.name(), classification);
             }
         }
-        if (decision.punish()) {
-            String command = config().scoring().punishCommand().replace("%player%", session.name());
-            getServer().getScheduler().runTask(this,
-                    () -> Bukkit.dispatchCommand(Bukkit.getConsoleSender(), command));
+        ModPolicy.Decision policyDecision = modPolicy.evaluate(classification.mods());
+        boolean policyPunished = false;
+        if (policyDecision.hasViolation()) {
+            ModPolicy.Violation worst = policyDecision.highestViolation();
+            if (worst != null) {
+                switch (worst.action()) {
+                    case KICK -> {
+                        Player online = Bukkit.getPlayer(session.uuid());
+                        if (online != null) {
+                            online.kick(Component.text("[AntiHide] " + worst.reason()));
+                        }
+                        policyPunished = true;
+                    }
+                    case BAN -> {
+                        String duration = worst.duration().isBlank()
+                                ? config().integrations().essentials().banDuration() : worst.duration();
+                        policyPunished = banPlayer(session.name(), duration, "[AntiHide] " + worst.reason());
+                    }
+                    default -> {
+                        // ALERT is emitted by the classification alert above.
+                    }
+                }
+            }
+        }
+        if (decision.punish() && !policyPunished) {
+            punish(session);
         }
         if (config().debug().dumpProfiles()) {
             dumpProfile(session.uuid(), session.name());
@@ -337,6 +402,154 @@ public final class AntiHidePlugin extends JavaPlugin implements Listener {
         }
     }
 
+    /** Punishes a confirmed cheat: Essentials ban when available and configured, else the command. */
+    private void punish(ClientSession session) {
+        if (config().integrations().essentials().enabled()
+                && config().integrations().essentials().banOnPunish()) {
+            String duration = config().integrations().essentials().banDuration();
+            String reason = "[AntiHide] Cheat client detected";
+            if (banPlayer(session.name(), duration, reason)) {
+                return;
+            }
+        }
+        String command = config().scoring().punishCommand().replace("%player%", session.name());
+        getServer().getScheduler().runTask(this,
+                () -> Bukkit.dispatchCommand(Bukkit.getConsoleSender(), command));
+    }
+
+    /**
+     * Bans an account through EssentialsX (same ban list its commands use) and mirrors the ban onto
+     * the account's device id, so other accounts on the same device are banned on join.
+     */
+    public boolean banPlayer(String name, String duration, String reason) {
+        long millis = BanDuration.parseMillis(duration);
+        if (millis < 0) {
+            millis = 0;
+        }
+        long now = System.currentTimeMillis();
+        long expires = millis == 0 ? 0L : now + millis;
+        OfflinePlayer offline = Bukkit.getOfflinePlayer(name);
+        UUID uuid = offline == null ? null : offline.getUniqueId();
+        boolean banned = banAccountUntil(uuid, name, reason, expires);
+        if (banned && uuid != null && deviceBanStore != null) {
+            String device = deviceStore == null ? null : deviceStore.deviceOf(uuid);
+            if (device != null) {
+                deviceBanStore.add(device, uuid, name, reason, "AntiHide", expires, now);
+            }
+        }
+        return banned;
+    }
+
+    /** Bans only the account (Essentials API when available, vanilla ban list otherwise). */
+    private boolean banAccountUntil(UUID uuid, String name, String reason, long expires) {
+        if (config().integrations().essentials().enabled() && essentials.isAvailable()) {
+            return essentials.banUntil(uuid, name, reason, expires);
+        }
+        Date expiry = expires > 0 ? new Date(expires) : null;
+        Bukkit.getServer().getBanList(BanList.Type.NAME).addBan(name, reason, expiry, "AntiHide");
+        Player online = Bukkit.getPlayerExact(name);
+        if (online != null) {
+            online.kick(Component.text("[AntiHide] " + reason));
+        }
+        return true;
+    }
+
+    /** Lifts the account ban and any device ban attached to that account. */
+    public boolean unbanPlayer(String name) {
+        OfflinePlayer offline = Bukkit.getOfflinePlayer(name);
+        UUID uuid = offline == null ? null : offline.getUniqueId();
+        boolean account = false;
+        if (config().integrations().essentials().enabled() && essentials.isAvailable()) {
+            account = essentials.unban(name);
+        } else {
+            BanList list = Bukkit.getServer().getBanList(BanList.Type.NAME);
+            if (list.isBanned(name)) {
+                list.pardon(name);
+                account = true;
+            }
+        }
+        int deviceBans = 0;
+        if (deviceBanStore != null && uuid != null) {
+            deviceBans += deviceBanStore.removeByAccount(uuid);
+            String device = deviceStore == null ? null : deviceStore.deviceOf(uuid);
+            if (device != null && deviceBanStore.removeByDevice(device)) {
+                deviceBans++;
+            }
+        }
+        return account || deviceBans > 0;
+    }
+
+    private void onDevice(UUID uuid, String device) {
+        if (device == null || device.isBlank() || deviceBanStore == null) {
+            return;
+        }
+        Player player = Bukkit.getPlayer(uuid);
+        String name = player != null ? player.getName() : deviceStore.nameOf(uuid);
+        long now = System.currentTimeMillis();
+        deviceStore.record(uuid, name, device, now);
+        DeviceBanStore.BanRecord ban = deviceBanStore.active(device, now);
+        if (ban == null) {
+            return;
+        }
+        if (player != null && player.isOnline() && !essentials.isBanned(player.getName())) {
+            getLogger().info("Device " + device + " is banned (" + ban.reason + "): banning " + player.getName());
+            banAccountUntil(uuid, player.getName(), "[AntiHide] " + ban.reason + " (device ban)", ban.expires);
+        }
+    }
+
+    /** Mirrors a staff /ban or /tempban into a device ban when the target's device is known. */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onCommand(PlayerCommandPreprocessEvent event) {
+        if (!config().integrations().essentials().enabled()
+                || !config().integrations().essentials().captureNativeBans()) {
+            return;
+        }
+        String message = event.getMessage();
+        if (message == null || message.isEmpty()) {
+            return;
+        }
+        String[] parts = message.substring(1).trim().split("\\s+");
+        if (parts.length < 2) {
+            return;
+        }
+        String base = parts[0].toLowerCase(java.util.Locale.ROOT);
+        int colon = base.indexOf(':');
+        if (colon >= 0) {
+            base = base.substring(colon + 1);
+        }
+        boolean temp = base.equals("tempban") || base.equals("tban");
+        if (!base.equals("ban") && !temp) {
+            return;
+        }
+        String target = parts[1];
+        String duration = temp && parts.length > 2 ? parts[2] : "";
+        getServer().getScheduler().runTask(this, () -> {
+            BanEntry entry = Bukkit.getServer().getBanList(BanList.Type.NAME).getBanEntry(target);
+            if (entry == null) {
+                return;
+            }
+            OfflinePlayer offline = Bukkit.getOfflinePlayer(target);
+            if (offline == null) {
+                return;
+            }
+            String device = deviceStore.deviceOf(offline.getUniqueId());
+            if (device == null) {
+                return;
+            }
+            long expires = entry.getExpiration() == null ? 0L : entry.getExpiration().getTime();
+            if (expires == 0L && !duration.isBlank()) {
+                long millis = BanDuration.parseMillis(duration);
+                if (millis > 0) {
+                    expires = System.currentTimeMillis() + millis;
+                }
+            }
+            deviceBanStore.add(device, offline.getUniqueId(), target,
+                    entry.getReason() == null ? "Banned" : entry.getReason(), "Essentials", expires,
+                    System.currentTimeMillis());
+            getLogger().info("Mirrored Essentials ban of " + target + " to device " + device);
+        });
+    }
+
     public void reloadPlugin() {
         reloadConfig();
         reloadConfigs();
@@ -350,7 +563,8 @@ public final class AntiHidePlugin extends JavaPlugin implements Listener {
                 orchestrator.forget(player.getUniqueId());
             }
         }
-        orchestrator = new ProbeOrchestrator(config(), keys, new Transport(), this::onClassified);
+        orchestrator = new ProbeOrchestrator(config(), keys, new Transport(), this::onClassified,
+                this::modPolicy);
         alertPolicy = new AlertPolicy(config().scoring());
         if (packShim != null) {
             org.bukkit.event.HandlerList.unregisterAll(packShim);
@@ -358,6 +572,15 @@ public final class AntiHidePlugin extends JavaPlugin implements Listener {
         }
         packShim = new PackShimService(this, sessions, config());
         getServer().getPluginManager().registerEvents(packShim, this);
+        if (cacheFingerprint != null) {
+            org.bukkit.event.HandlerList.unregisterAll(cacheFingerprint);
+            cacheFingerprint.clear();
+            cacheFingerprint = null;
+        }
+        if (config().fingerprint().cache().enabled()) {
+            cacheFingerprint = new CacheFingerprintService(this, config());
+            getServer().getPluginManager().registerEvents(cacheFingerprint, this);
+        }
         grim.reload(config().integrations().grim().enabled(),
                 config().integrations().grim().suppressNativeAlerts());
     }
@@ -371,6 +594,29 @@ public final class AntiHidePlugin extends JavaPlugin implements Listener {
         File keysFile = new File(getDataFolder(), "keys.yml");
         YamlConfiguration keysYaml = YamlConfiguration.loadConfiguration(keysFile);
         keys = KeyCatalog.load(keysYaml);
+        File modsFile = new File(getDataFolder(), "mods.yml");
+        modPolicy = ModPolicy.load(YamlConfiguration.loadConfiguration(modsFile));
+    }
+
+    public ModPolicy modPolicy() {
+        return modPolicy;
+    }
+
+    public void setModPolicy(ModPolicy policy) {
+        modPolicy = policy;
+        policy.save(new File(getDataFolder(), "mods.yml"));
+    }
+
+    public DeviceStore deviceStore() {
+        return deviceStore;
+    }
+
+    public DeviceBanStore deviceBanStore() {
+        return deviceBanStore;
+    }
+
+    public EssentialsIntegration essentials() {
+        return essentials;
     }
 
     private final class Transport implements ProbeOrchestrator.Transport {
@@ -439,7 +685,7 @@ public final class AntiHidePlugin extends JavaPlugin implements Listener {
             if (session == null) {
                 return null;
             }
-            return ClientClassifier.classify(session.snapshot(currentTick()), keys);
+            return ClientClassifier.classify(session.snapshot(currentTick()), keys, modPolicy);
         }
     }
 

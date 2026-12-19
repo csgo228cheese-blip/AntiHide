@@ -137,6 +137,9 @@ fingerprint:
     # Fixed packs the client is asked for with a dead URL. A pack the client
     # already has cached answers DISCARDED (bit 1), a missing one FAILED_DOWNLOAD
     # (bit 0). Serve the real files from anywhere; AntiHide only needs the ids.
+    # A player with a new device (mask 0) is enrolled automatically: real URLs for
+    # half of the packs are sent once so the next join produces a non-zero id.
+    enroll: true
     packs: []
     timeout-ticks: 100
 
@@ -162,6 +165,18 @@ integrations:
     # When AntiCheat accepts the flags, do not send AntiHide's own alerts or run
     # scoring.punish: AntiCheat owns alerts, VL, history and punishments.
     suppress-native-alerts: false
+  essentials:
+    # Ban through EssentialsX (IEssentials user lookup + the same server ban list
+    # its /ban commands use). Requires the Essentials plugin; a missing plugin
+    # falls back to the vanilla ban list.
+    enabled: true
+    # Mirror /ban and /tempban run by staff into device bans, so the third
+    # identifier (device) is attached even when staff ban by hand.
+    capture-native-bans: true
+    # When scoring.punish is enabled, ban through Essentials with the duration
+    # below instead of running scoring.punish.command.
+    ban-on-punish: true
+    ban-duration: "30d"
 
 alerts:
   permission: antihide.alerts

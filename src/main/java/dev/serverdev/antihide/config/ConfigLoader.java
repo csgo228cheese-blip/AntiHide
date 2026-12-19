@@ -152,7 +152,8 @@ public final class ConfigLoader {
             cacheEnabled = false;
         }
         AntiHideConfig.Cache cache = new AntiHideConfig.Cache(
-                cacheEnabled, ack, cachePacks, clamp(cacheSec.getInt("timeout-ticks", 100), 10, 1200));
+                cacheEnabled, ack, cachePacks, clamp(cacheSec.getInt("timeout-ticks", 100), 10, 1200),
+                cacheSec.getBoolean("enroll", true));
         AntiHideConfig.Fingerprint fingerprint = new AntiHideConfig.Fingerprint(cache);
 
         ConfigurationSection scoringSec = section(yaml, "scoring");
@@ -164,11 +165,18 @@ public final class ConfigLoader {
                 nonBlank(punishSec.getString("command", "kick %player% [AntiHide] Cheat client detected"),
                         "kick %player% [AntiHide] Cheat client detected"));
 
-        ConfigurationSection grimSec = section(section(yaml, "integrations"), "grim");
+        ConfigurationSection integrationsSec = section(yaml, "integrations");
+        ConfigurationSection grimSec = section(integrationsSec, "grim");
+        ConfigurationSection essentialsSec = section(integrationsSec, "essentials");
         AntiHideConfig.Integrations integrations = new AntiHideConfig.Integrations(
                 new AntiHideConfig.Grim(
                         grimSec.getBoolean("enabled", true),
-                        grimSec.getBoolean("suppress-native-alerts", false)));
+                        grimSec.getBoolean("suppress-native-alerts", false)),
+                new AntiHideConfig.Essentials(
+                        essentialsSec.getBoolean("enabled", true),
+                        essentialsSec.getBoolean("capture-native-bans", true),
+                        essentialsSec.getBoolean("ban-on-punish", true),
+                        essentialsSec.getString("ban-duration", "30d")));
 
         ConfigurationSection alertsSec = section(yaml, "alerts");
         AntiHideConfig.Alerts alerts = new AntiHideConfig.Alerts(

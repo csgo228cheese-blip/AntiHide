@@ -1,0 +1,29 @@
+# AntiHide mod lists
+# config-version is managed by the plugin. Do not change it manually.
+config-version: 1
+
+# Strict whitelist: when enabled, every detected mod that is not in "allowed" is a
+# violation. Whitelisted mods are ignored completely (their resolved keys are not
+# evidence). Mod ids are the mod field of keys.yml (for example meteor-client,
+# voicechat, sodium) or a known-pack namespace. Commands:
+#   /antihide whitelist enable|disable
+#   /antihide whitelist add|remove <mod>
+#   /antihide whitelist list
+whitelist:
+  enabled: false
+  # ALERT | KICK | BAN
+  action: ALERT
+  reason: "Unlisted mod detected"
+  allowed: []
+
+# Explicitly banned mods. A resolved key of a blacklisted mod confirms a cheat
+# client even without a second signal. Entries:
+#   - mod: meteor-client
+#     reason: "Cheat client"
+#     action: BAN        # ALERT | KICK | BAN
+#     duration: "30d"    # empty = integrations.essentials.ban-duration (or permanent)
+# Commands:
+#   /antihide blacklist add <mod> [action] [duration] [reason...]
+#   /antihide blacklist remove <mod>
+#   /antihide blacklist list
+blacklist: []

@@ -1,6 +1,7 @@
 package dev.serverdev.antihide.eval;
 
 import dev.serverdev.antihide.keys.Confidence;
+import dev.serverdev.antihide.policy.ModPolicy;
 import dev.serverdev.antihide.keys.KeyCatalog;
 import dev.serverdev.antihide.keys.KeyType;
 import dev.serverdev.antihide.keys.ModCategory;
@@ -146,6 +147,44 @@ class ClientClassifierTest {
         assertEquals(ClientClass.SUSPICIOUS, ClientClassifier.classify(snapshot, KeyCatalog.builtIn()).clientClass());
     }
 
+    @Test
+    void whitelistedModIsIgnored() {
+        SessionSnapshot snapshot = snapshot(obs(
+                new KeyObservation(SODIUM, SignalKind.RESOLVED, "Low", 10)),
+                "fabric", Set.of("fabric:registry"), List.of(), PackState.NOT_USED);
+        ModPolicy policy = ModPolicy.empty().withWhitelistEnabled(true).addWhitelist("sodium");
+
+        Classification result = ClientClassifier.classify(snapshot, KeyCatalog.builtIn(), policy);
+
+        assertEquals(ClientClass.CLEAN, result.clientClass());
+        assertTrue(result.mods().isEmpty());
+    }
+
+    @Test
+    void blacklistedModEscalatesToOneKey() {
+        SessionSnapshot snapshot = snapshot(obs(
+                new KeyObservation(METEOR, SignalKind.RESOLVED, "Right Shift", 10)),
+                "fabric", Set.of("fabric:registry"), List.of(), PackState.NOT_USED);
+        ModPolicy policy = ModPolicy.empty().addBlacklist("meteor-client", ModPolicy.Action.BAN, "30d", "cheat");
+
+        Classification result = ClientClassifier.classify(snapshot, KeyCatalog.builtIn(), policy);
+
+        assertEquals(ClientClass.CONFIRMED_CHEAT, result.clientClass());
+        assertTrue(result.evidence().stream().anyMatch(e -> e.kind().equals("blacklist")));
+    }
+
+    @Test
+    void whitelistViolationIsConfirmedMod() {
+        SessionSnapshot snapshot = snapshot(obs(
+                new KeyObservation(SODIUM, SignalKind.RESOLVED, "Low", 10)),
+                "fabric", Set.of("fabric:registry"), List.of(), PackState.NOT_USED);
+        ModPolicy policy = ModPolicy.empty().withWhitelistEnabled(true);
+
+        Classification result = ClientClassifier.classify(snapshot, KeyCatalog.builtIn(), policy);
+
+        assertEquals(ClientClass.CONFIRMED_MOD, result.clientClass());
+        assertTrue(result.evidence().stream().anyMatch(e -> e.kind().equals("not-whitelisted")));
+    }
     @Test
     void vanillaIsClean() {
         SessionSnapshot snapshot = snapshot(obs(

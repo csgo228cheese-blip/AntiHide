@@ -2,6 +2,7 @@ package dev.serverdev.antihide.eval;
 
 import dev.serverdev.antihide.keys.KeyCatalog;
 import dev.serverdev.antihide.keys.ModCategory;
+import dev.serverdev.antihide.policy.ModPolicy;
 import dev.serverdev.antihide.keys.ProbeKey;
 import dev.serverdev.antihide.probe.KeyObservation;
 import dev.serverdev.antihide.probe.SignalKind;
@@ -31,6 +32,10 @@ public final class ClientClassifier {
     }
 
     public static Classification classify(SessionSnapshot snapshot, KeyCatalog catalog) {
+        return classify(snapshot, catalog, ModPolicy.empty());
+    }
+
+    public static Classification classify(SessionSnapshot snapshot, KeyCatalog catalog, ModPolicy policy) {
         List<Evidence> evidence = new ArrayList<>();
         Set<String> mods = new LinkedHashSet<>();
         Set<String> resolvedKeyIds = new LinkedHashSet<>();
@@ -69,6 +74,10 @@ public final class ClientClassifier {
             }
             anyValidReply = true;
             if (!kind.isResolution() || key.mod().equals(CONTROL_MOD)) {
+                continue;
+            }
+            if (policy.isWhitelisted(key.mod())) {
+                // Explicitly allowed mod: its resolved keys are not evidence of anything.
                 continue;
             }
             resolvedKeyIds.add(key.id());
@@ -130,6 +139,24 @@ public final class ClientClassifier {
             clientClass = ClientClass.LIKELY_MOD;
         } else {
             clientClass = ClientClass.CLEAN;
+        }
+
+        boolean blacklisted = mods.stream().anyMatch(mod -> policy.blacklistEntry(mod) != null);
+        boolean unlisted = policy.whitelistEnabled() && mods.stream().anyMatch(mod -> !policy.isWhitelisted(mod));
+        for (String mod : mods) {
+            if (policy.blacklistEntry(mod) != null) {
+                evidence.add(new Evidence("blacklist", mod, 4));
+                score += 4;
+            } else if (policy.whitelistEnabled() && !policy.isWhitelisted(mod)) {
+                evidence.add(new Evidence("not-whitelisted", mod, 2));
+                score += 2;
+            }
+        }
+        if (blacklisted && clientClass != ClientClass.EVASION) {
+            clientClass = ClientClass.CONFIRMED_CHEAT;
+        } else if (unlisted && clientClass != ClientClass.EVASION && clientClass != ClientClass.CONFIRMED_CHEAT
+                && clientClass != ClientClass.CONFIRMED_MOD) {
+            clientClass = ClientClass.CONFIRMED_MOD;
         }
 
         String detail = "mods=" + mods + " signals=" + independentSignals + " score=" + score;

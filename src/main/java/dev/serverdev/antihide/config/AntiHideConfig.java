@@ -70,7 +70,8 @@ public record AntiHideConfig(
     public record Fingerprint(Cache cache) {
     }
 
-    public record Cache(boolean enabled, boolean acknowledgePrivacy, List<CachePackConfig> packs, int timeoutTicks) {
+    public record Cache(boolean enabled, boolean acknowledgePrivacy, List<CachePackConfig> packs, int timeoutTicks,
+                         boolean enroll) {
         public Cache {
             packs = List.copyOf(packs);
         }
@@ -82,7 +83,11 @@ public record AntiHideConfig(
     public record Scoring(boolean alertSuspicious, int alertCooldownSeconds, boolean punishEnabled, String punishCommand) {
     }
 
-    public record Integrations(Grim grim) {
+    public record Integrations(Grim grim, Essentials essentials) {
+    }
+
+    public record Essentials(boolean enabled, boolean captureNativeBans, boolean banOnPunish,
+                             String banDuration) {
     }
 
     public record Grim(boolean enabled, boolean suppressNativeAlerts) {

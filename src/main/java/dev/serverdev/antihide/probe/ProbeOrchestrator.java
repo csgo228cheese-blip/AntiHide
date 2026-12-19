@@ -5,6 +5,7 @@ import dev.serverdev.antihide.eval.Classification;
 import dev.serverdev.antihide.eval.ClientClassifier;
 import dev.serverdev.antihide.keys.KeyCatalog;
 import dev.serverdev.antihide.keys.ProbeKey;
+import dev.serverdev.antihide.policy.ModPolicy;
 import dev.serverdev.antihide.probe.sign.SignBatch;
 import dev.serverdev.antihide.probe.sign.SignResponseEvaluator;
 import dev.serverdev.antihide.session.ClientSession;
@@ -61,15 +62,23 @@ public final class ProbeOrchestrator {
     private final KeyCatalog catalog;
     private final Transport transport;
     private final BiConsumer<ClientSession, Classification> onClassified;
+    private final java.util.function.Supplier<ModPolicy> policy;
     private final Map<UUID, Run> runs = new LinkedHashMap<>();
     private final Deque<Run> waiting = new ArrayDeque<>();
 
     public ProbeOrchestrator(AntiHideConfig config, KeyCatalog catalog, Transport transport,
                              BiConsumer<ClientSession, Classification> onClassified) {
+        this(config, catalog, transport, onClassified, ModPolicy::empty);
+    }
+
+    public ProbeOrchestrator(AntiHideConfig config, KeyCatalog catalog, Transport transport,
+                             BiConsumer<ClientSession, Classification> onClassified,
+                             java.util.function.Supplier<ModPolicy> policy) {
         this.config = config;
         this.catalog = catalog;
         this.transport = transport;
         this.onClassified = onClassified;
+        this.policy = policy;
     }
 
     public void begin(ClientSession session, long nowTick) {
@@ -227,7 +236,7 @@ public final class ProbeOrchestrator {
         }
         run.phase = Phase.DONE;
         ClientSession session = run.session;
-        Classification classification = ClientClassifier.classify(session.snapshot(nowTick), catalog);
+        Classification classification = ClientClassifier.classify(session.snapshot(nowTick), catalog, policy.get());
         onClassified.accept(session, classification);
     }
 

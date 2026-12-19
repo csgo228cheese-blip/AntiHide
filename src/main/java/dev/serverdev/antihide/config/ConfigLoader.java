@@ -35,7 +35,7 @@ public final class ConfigLoader {
                 clampD(eval.getDouble("min-tps", 16.0), 0.0, 20.0),
                 eval.getBoolean("skip-bedrock", true),
                 lowerCase(eval.getStringList("skip-gamemodes")),
-                clamp(eval.getInt("inter-batch-ticks", 2), 0, 200));
+                clamp(eval.getInt("inter-batch-ticks", 4), 0, 200));
 
         ConfigurationSection probes = section(yaml, "probes");
         ConfigurationSection signSec = probes.getConfigurationSection("sign");
@@ -68,11 +68,17 @@ public final class ConfigLoader {
 
         ConfigurationSection packSec = section(probes, "pack");
         PackMode mode = PackMode.OFF;
-        String rawMode = packSec.getString("mode", "OFF");
-        try {
-            mode = PackMode.valueOf(rawMode.trim().toUpperCase(Locale.ROOT));
-        } catch (RuntimeException error) {
-            warnings.add("probes.pack.mode '" + rawMode + "' is invalid; using OFF");
+        Object rawModeValue = packSec.get("mode");
+        String rawMode = rawModeValue == null ? "OFF" : String.valueOf(rawModeValue);
+        if (rawModeValue instanceof Boolean flag) {
+            // YAML 1.1 parses bare OFF/ON as booleans.
+            mode = flag ? PackMode.JOIN : PackMode.OFF;
+        } else {
+            try {
+                mode = PackMode.valueOf(rawMode.trim().toUpperCase(Locale.ROOT));
+            } catch (RuntimeException error) {
+                warnings.add("probes.pack.mode '" + rawMode + "' is invalid; using OFF");
+            }
         }
         String bind = nonBlank(packSec.getString("bind", "0.0.0.0"), "0.0.0.0");
         AntiHideConfig.Pack pack = new AntiHideConfig.Pack(

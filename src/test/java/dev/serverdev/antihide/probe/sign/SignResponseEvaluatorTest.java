@@ -19,13 +19,17 @@ class SignResponseEvaluatorTest {
 
     private static final ProbeKey METEOR = new ProbeKey("key.meteor-client.open-gui", "meteor-client",
             "Meteor Client", KeyType.KEYBIND, ModCategory.HACK, Confidence.HIGH, true);
+    private static final ProbeKey AURA = new ProbeKey("descriptions.combat.aura", "thunderhack",
+            "ThunderHack", KeyType.TRANSLATE, ModCategory.HACK, Confidence.HIGH, true);
     private static final ProbeKey SODIUM = new ProbeKey("sodium.option_impact.low", "sodium",
             "Sodium", KeyType.TRANSLATE, ModCategory.UTILITY, Confidence.HIGH, true);
 
     @Test
     void classifiesRawKeyFallbackAndTranslation() {
-        assertEquals(SignalKind.RAW_KEY, SignResponseEvaluator.classifyReply(METEOR,
+        assertEquals(SignalKind.FALLBACK, SignResponseEvaluator.classifyReply(METEOR,
                 "key.meteor-client.open-gui", "fb123"));
+        assertEquals(SignalKind.RAW_KEY, SignResponseEvaluator.classifyReply(AURA,
+                "descriptions.combat.aura", "fb123"));
         assertEquals(SignalKind.FALLBACK, SignResponseEvaluator.classifyReply(METEOR, "fb123", "fb123"));
         assertEquals(SignalKind.RESOLVED, SignResponseEvaluator.classifyReply(SODIUM, "Low", "fb123"));
     }
@@ -39,8 +43,8 @@ class SignResponseEvaluatorTest {
 
     @Test
     void replyContainingTheIdIsNotAResolution() {
-        assertEquals(SignalKind.RAW_KEY, SignResponseEvaluator.classifyReply(METEOR,
-                "%s[key.meteor-client.open-gui]", "fb123"));
+        assertEquals(SignalKind.RAW_KEY, SignResponseEvaluator.classifyReply(AURA,
+                "%s[descriptions.combat.aura]", "fb123"));
         assertEquals(SignalKind.FALLBACK, SignResponseEvaluator.classifyReply(METEOR,
                 "fb123 (extra)", "fb123"));
     }
@@ -59,9 +63,9 @@ class SignResponseEvaluatorTest {
 
     @Test
     void cleanControlLineKeepsPerKeySignals() {
-        SignBatch batch = new SignBatch(new Vector3i(0, 64, 0), List.of(METEOR, SODIUM), "nonce1234",
+        SignBatch batch = new SignBatch(new Vector3i(0, 64, 0), List.of(AURA, SODIUM), "nonce1234",
                 List.of("fb1", "fb2"), 100);
-        String[] lines = {"key.meteor-client.open-gui", "Low", "", "nonce1234"};
+        String[] lines = {"descriptions.combat.aura", "Low", "", "nonce1234"};
 
         List<KeyObservation> observations = SignResponseEvaluator.evaluate(batch, lines, "W", 42);
 
@@ -71,17 +75,29 @@ class SignResponseEvaluatorTest {
 
     @Test
     void batchMatchesOnlyWithNonceAndPosition() {
+        SignBatch batch = new SignBatch(new Vector3i(10, 64, -3), List.of(METEOR, SODIUM), "nonce1234",
+                List.of("fb1", "fb2"), 100);
+
+        assertTrue(batch.matches(new Vector3i(10, 64, -3),
+                new String[]{"a", "b", "nonce1234", ""}));
+        assertFalse(batch.matches(new Vector3i(10, 64, -2),
+                new String[]{"a", "b", "nonce1234", ""}));
+        assertFalse(batch.matches(new Vector3i(10, 64, -3),
+                new String[]{"a", "b", "other", ""}));
+        assertFalse(batch.matches(new Vector3i(10, 64, -3),
+                new String[]{"a", "b"}));
+        // A reply that still carries the nonce in the fourth line belongs to another batch shape.
+        assertFalse(batch.matches(new Vector3i(10, 64, -3),
+                new String[]{"a", "b", "c", "nonce1234"}));
+    }
+
+    @Test
+    void singleKeyBatchHasTheNonceInTheSecondLine() {
         SignBatch batch = new SignBatch(new Vector3i(10, 64, -3), List.of(METEOR), "nonce1234",
                 List.of("fb1"), 100);
 
         assertTrue(batch.matches(new Vector3i(10, 64, -3),
-                new String[]{"a", "b", "c", "nonce1234"}));
-        assertFalse(batch.matches(new Vector3i(10, 64, -2),
-                new String[]{"a", "b", "c", "nonce1234"}));
-        assertFalse(batch.matches(new Vector3i(10, 64, -3),
-                new String[]{"a", "b", "c", "other"}));
-        assertFalse(batch.matches(new Vector3i(10, 64, -3),
-                new String[]{"a", "b", "c"}));
+                new String[]{"a", "nonce1234", "", ""}));
     }
 
     @Test

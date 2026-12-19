@@ -23,6 +23,11 @@ public final class SessionRegistry {
                 uuid -> new ClientSession(uuid, player.getName(), joinedAtTick));
     }
 
+    /** Creates the session for a user seen during the configuration phase (before PlayerJoinEvent). */
+    public ClientSession getOrCreate(UUID uuid, String name, long joinedAtTick) {
+        return sessions.computeIfAbsent(uuid, key -> new ClientSession(key, name == null ? "?" : name, joinedAtTick));
+    }
+
     public ClientSession get(UUID uuid) {
         return sessions.get(uuid);
     }

@@ -53,14 +53,17 @@ public final class SignNbt {
 
     /**
      * Wraps a probe so that translation filters which only inspect the top-level key miss it.
+     *
+     * <p>The random fallback must sit on the innermost component only. A fallback on the outer
+     * {@code %s} component replaces the format pattern itself, so the nested probe is never
+     * resolved and every client would look like it answered the fallback.</p>
      */
     public static Component wrapped(String key, String fallback, WrapMode mode) {
-        Component inner = plain(key, null);
+        Component inner = plain(key, fallback);
         return switch (mode) {
-            case PLAIN -> plain(key, fallback);
-            case PERCENT_S -> Component.translatable("%s", inner).fallback(fallback);
-            case WITH -> Component.translatable("%s",
-                    Component.translatable("%s", inner).fallback(fallback)).fallback(fallback);
+            case PLAIN -> inner;
+            case PERCENT_S -> Component.translatable("%s", inner);
+            case WITH -> Component.translatable("%s", Component.translatable("%s", inner));
         };
     }
 

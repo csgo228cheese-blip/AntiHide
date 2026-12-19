@@ -43,11 +43,17 @@ public final class SignProbeService {
     private static final int FALLBACK_LENGTH = 6;
 
     private final Plugin plugin;
+    private final java.util.function.Consumer<String> debugLog;
     private final SecureRandom random = new SecureRandom();
     private final Map<UUID, InFlight> pending = new ConcurrentHashMap<>();
 
     public SignProbeService(Plugin plugin) {
+        this(plugin, message -> { });
+    }
+
+    public SignProbeService(Plugin plugin, java.util.function.Consumer<String> debugLog) {
         this.plugin = plugin;
+        this.debugLog = debugLog;
     }
 
     private static final class InFlight {
@@ -118,6 +124,8 @@ public final class SignProbeService {
         user.sendPacket(new WrapperPlayServerOpenSignEditor(pos, true));
         user.sendPacket(new WrapperPlayServerCloseWindow(0));
         pending.put(player.getUniqueId(), new InFlight(batch, location, original, nowTick + 1));
+        debugLog.accept("sign probe sent to " + player.getName() + " at " + pos + " keys=" + keys
+                + " nonce=" + nonce + " fallbacks=" + fallbacks);
         return batch;
     }
 
@@ -128,6 +136,8 @@ public final class SignProbeService {
             return null;
         }
         if (!inFlight.batch.matches(pos, lines)) {
+            debugLog.accept("unmatched UpdateSign pos=" + pos + " lines=" + java.util.Arrays.toString(lines)
+                    + " expected=" + inFlight.batch);
             return null;
         }
         inFlight.answered = true;

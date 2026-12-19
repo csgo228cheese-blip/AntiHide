@@ -18,13 +18,14 @@ public record SignBatch(Vector3i pos, List<ProbeKey> keys, String nonce, List<St
     }
 
     public boolean matches(Vector3i pos, String[] lines) {
-        if (pos == null || lines == null || lines.length < SignNbt.LINES) {
+        if (pos == null || lines == null || lines.length <= keys.size()) {
             return false;
         }
         if (!pos.equals(this.pos)) {
             return false;
         }
-        String last = lines[SignNbt.LINES - 1];
+        // The nonce follows the probe keys; with fewer than three keys it is not the fourth line.
+        String last = lines[keys.size()];
         return last != null && last.strip().equals(nonce);
     }
 

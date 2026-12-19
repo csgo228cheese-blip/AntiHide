@@ -29,7 +29,6 @@ import dev.serverdev.antihide.session.SessionRegistry;
 import dev.serverdev.antihide.session.SessionSnapshot;
 import dev.serverdev.antihide.text.Messages;
 import org.bukkit.Bukkit;
-import org.bukkit.GameMode;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -47,7 +46,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -84,7 +82,6 @@ public final class AntiHidePlugin extends JavaPlugin implements Listener {
     private AntiHideApi api;
     private PacketListenerCommon signToken;
     private PacketListenerCommon passiveToken;
-    private PacketListenerCommon packToken;
     private PacketListenerCommon anvilToken;
     private volatile long tick;
 
@@ -127,7 +124,11 @@ public final class AntiHidePlugin extends JavaPlugin implements Listener {
             getServer().getPluginManager().disablePlugin(this);
             return false;
         }
-        signService = new SignProbeService(this);
+        signService = new SignProbeService(this, message -> {
+            if (config().debug().logProbePayloads()) {
+                getLogger().info(message);
+            }
+        });
         signListener = new SignProbeListener(this, signService, this::onSignReply);
         passiveListener = new PassiveListener(sessions, config().probes().brand().enabled(),
                 config().probes().knownPacks().enabled());
@@ -140,7 +141,7 @@ public final class AntiHidePlugin extends JavaPlugin implements Listener {
 
         signToken = PacketEvents.getAPI().getEventManager().registerListener(signListener, PacketListenerPriority.NORMAL);
         passiveToken = PacketEvents.getAPI().getEventManager().registerListener(passiveListener, PacketListenerPriority.NORMAL);
-        packToken = PacketEvents.getAPI().getEventManager().registerListener(packShim, PacketListenerPriority.NORMAL);
+        getServer().getPluginManager().registerEvents(packShim, this);
         anvilToken = PacketEvents.getAPI().getEventManager().registerListener(anvil, PacketListenerPriority.NORMAL);
         return true;
     }
@@ -150,7 +151,6 @@ public final class AntiHidePlugin extends JavaPlugin implements Listener {
         getServer().getScheduler().cancelTasks(this);
         unregister(signToken);
         unregister(passiveToken);
-        unregister(packToken);
         unregister(anvilToken);
         if (packShim != null) {
             packShim.stop();
@@ -278,6 +278,9 @@ public final class AntiHidePlugin extends JavaPlugin implements Listener {
             return;
         }
         orchestrator.onSignReply(player.getUniqueId(), reply.batch(), reply.lines(), currentTick());
+        if (config().debug().logProbePayloads()) {
+            getLogger().info("sign reply from " + player.getName() + ": " + java.util.Arrays.toString(reply.lines()));
+        }
         signService.finish(player);
     }
 
@@ -307,7 +310,7 @@ public final class AntiHidePlugin extends JavaPlugin implements Listener {
         if (config().debug().dumpProfiles()) {
             dumpProfile(session.uuid(), session.name());
         }
-        getServer().getScheduler().runTask(this, () -> {
+        getServer().getScheduler().runTaskAsynchronously(this, () -> {
             if (isEnabled()) {
                 Bukkit.getPluginManager().callEvent(
                         new PlayerClientClassifiedEvent(session.uuid(), session.name(), classification));
@@ -349,12 +352,12 @@ public final class AntiHidePlugin extends JavaPlugin implements Listener {
         }
         orchestrator = new ProbeOrchestrator(config(), keys, new Transport(), this::onClassified);
         alertPolicy = new AlertPolicy(config().scoring());
-        unregister(packToken);
         if (packShim != null) {
+            org.bukkit.event.HandlerList.unregisterAll(packShim);
             packShim.stop();
         }
         packShim = new PackShimService(this, sessions, config());
-        packToken = PacketEvents.getAPI().getEventManager().registerListener(packShim, PacketListenerPriority.NORMAL);
+        getServer().getPluginManager().registerEvents(packShim, this);
         grim.reload(config().integrations().grim().enabled(),
                 config().integrations().grim().suppressNativeAlerts());
     }
@@ -534,10 +537,5 @@ public final class AntiHidePlugin extends JavaPlugin implements Listener {
 
     public AntiHideApi api() {
         return api;
-    }
-
-    public List<String> describeConfig() {
-        return List.of(String.format(Locale.ROOT, "keys=%d pack=%s", keys.enabledCount(),
-                config().probes().pack().mode()));
     }
 }

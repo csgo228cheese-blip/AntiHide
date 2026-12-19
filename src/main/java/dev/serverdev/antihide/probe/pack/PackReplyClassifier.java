@@ -25,7 +25,10 @@ public final class PackReplyClassifier {
             return SignalKind.BLANK;
         }
         if (value.equals(key.id()) || value.contains(key.id())) {
-            return SignalKind.RAW_KEY;
+            // A keybind without a registered binding is echoed raw by vanilla; only a translation
+            // key echoed raw is a filter.
+            return key.type() == dev.serverdev.antihide.keys.KeyType.KEYBIND
+                    ? SignalKind.FALLBACK : SignalKind.RAW_KEY;
         }
         if (fallback != null && !fallback.isEmpty() && value.startsWith(fallback)) {
             return SignalKind.FALLBACK;

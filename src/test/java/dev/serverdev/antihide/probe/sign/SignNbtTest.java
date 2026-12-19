@@ -80,10 +80,11 @@ class SignNbtTest {
         NBTCompound outer = root.getCompoundTagOrThrow("front_text")
                 .getCompoundListTagOrThrow("messages").getTag(0);
         assertEquals("%s", outer.getStringTagValueOrThrow("translate"));
-        assertEquals("fb", outer.getStringTagValueOrThrow("fallback"));
+        assertTrue(outer.getTagOrNull("fallback") == null);
         NBTList<NBTCompound> with = outer.getCompoundListTagOrThrow("with");
         assertEquals(1, with.size());
         assertEquals("key.meteor-client.open-gui", with.getTag(0).getStringTagValueOrThrow("translate"));
+        assertEquals("fb", with.getTag(0).getStringTagValueOrThrow("fallback"));
     }
 
     @Test
@@ -94,9 +95,9 @@ class SignNbtTest {
         NBTCompound outer = root.getCompoundTagOrThrow("front_text")
                 .getCompoundListTagOrThrow("messages").getTag(0);
         NBTCompound middle = outer.getCompoundListTagOrThrow("with").getTag(0);
-        assertNotNull(middle.getCompoundListTagOrThrow("with"));
-        assertEquals("key.meteor-client.open-gui",
-                middle.getCompoundListTagOrThrow("with").getTag(0).getStringTagValueOrThrow("translate"));
+        NBTCompound inner = middle.getCompoundListTagOrThrow("with").getTag(0);
+        assertEquals("key.meteor-client.open-gui", inner.getStringTagValueOrThrow("translate"));
+        assertEquals("fb", inner.getStringTagValueOrThrow("fallback"));
     }
 
     @Test

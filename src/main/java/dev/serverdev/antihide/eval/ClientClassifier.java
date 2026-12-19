@@ -37,9 +37,11 @@ public final class ClientClassifier {
         boolean evasion = false;
         boolean hackResolved = false;
         boolean disallowedResolved = false;
-        boolean unresolved = false;
         int score = 0;
 
+        boolean anyValidReply = false;
+        boolean hasNoReply = false;
+        boolean hasBlank = false;
         for (KeyObservation observation : snapshot.observations().values()) {
             ProbeKey key = observation.key();
             if (key == null) {
@@ -48,16 +50,24 @@ public final class ClientClassifier {
             SignalKind kind = observation.kind();
             if (kind.isEvasion()) {
                 evasion = true;
+                anyValidReply = true;
                 evidence.add(new Evidence("filter", key.id() + "=" + kind, 5));
                 score += 5;
                 continue;
             }
-            if (kind == SignalKind.NO_REPLY || kind == SignalKind.BLANK) {
-                unresolved = true;
+            if (kind == SignalKind.NO_REPLY) {
+                hasNoReply = true;
                 evidence.add(new Evidence("unresolved", key.id() + "=" + kind, 1));
                 score += 1;
                 continue;
             }
+            if (kind == SignalKind.BLANK) {
+                hasBlank = true;
+                evidence.add(new Evidence("unresolved", key.id() + "=" + kind, 1));
+                score += 1;
+                continue;
+            }
+            anyValidReply = true;
             if (!kind.isResolution() || key.mod().equals(CONTROL_MOD)) {
                 continue;
             }
@@ -114,7 +124,7 @@ public final class ClientClassifier {
             clientClass = ClientClass.CONFIRMED_CHEAT;
         } else if (disallowedResolved) {
             clientClass = ClientClass.CONFIRMED_MOD;
-        } else if (brandAnomaly || packBypassed || unresolved) {
+        } else if (brandAnomaly || packBypassed || (!anyValidReply && (hasNoReply || hasBlank))) {
             clientClass = ClientClass.SUSPICIOUS;
         } else if (!mods.isEmpty()) {
             clientClass = ClientClass.LIKELY_MOD;

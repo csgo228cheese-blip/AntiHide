@@ -41,10 +41,8 @@ public final class PassiveListener implements PacketListener {
         if (uuid == null) {
             return;
         }
-        ClientSession session = sessions.get(uuid);
-        if (session == null) {
-            return;
-        }
+        ClientSession session = sessions.getOrCreate(uuid,
+                event.getUser().getProfile() == null ? "?" : event.getUser().getProfile().getName(), 0);
         if (event.getPacketType() == PacketType.Play.Client.PLUGIN_MESSAGE) {
             WrapperPlayClientPluginMessage message = new WrapperPlayClientPluginMessage(event);
             handlePluginMessage(session, message.getChannelName(), message.getData());

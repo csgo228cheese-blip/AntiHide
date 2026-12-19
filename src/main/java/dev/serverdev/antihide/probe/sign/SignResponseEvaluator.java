@@ -52,14 +52,16 @@ public final class SignResponseEvaluator {
             return SignalKind.BLANK;
         }
         if (value.equals(key.id())) {
-            return SignalKind.RAW_KEY;
+            return key.type() == dev.serverdev.antihide.keys.KeyType.KEYBIND
+                    ? SignalKind.FALLBACK : SignalKind.RAW_KEY;
         }
         if (fallback != null && !fallback.isEmpty()
                 && (value.equals(fallback) || value.startsWith(fallback))) {
             return SignalKind.FALLBACK;
         }
         if (value.contains(key.id())) {
-            return SignalKind.RAW_KEY;
+            return key.type() == dev.serverdev.antihide.keys.KeyType.KEYBIND
+                    ? SignalKind.FALLBACK : SignalKind.RAW_KEY;
         }
         return SignalKind.RESOLVED;
     }

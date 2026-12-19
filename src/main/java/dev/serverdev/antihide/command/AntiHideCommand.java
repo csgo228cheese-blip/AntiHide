@@ -5,7 +5,6 @@ import dev.serverdev.antihide.eval.Classification;
 import dev.serverdev.antihide.eval.Evidence;
 import dev.serverdev.antihide.session.ClientSession;
 import dev.serverdev.antihide.session.SessionSnapshot;
-import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
@@ -17,7 +16,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.stream.Collectors;
 
 public final class AntiHideCommand implements CommandExecutor, TabCompleter {
 

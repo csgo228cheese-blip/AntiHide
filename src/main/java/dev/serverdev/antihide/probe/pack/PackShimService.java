@@ -1,22 +1,17 @@
 package dev.serverdev.antihide.probe.pack;
 
-import com.github.retrooper.packetevents.PacketEvents;
-import com.github.retrooper.packetevents.event.PacketListener;
-import com.github.retrooper.packetevents.event.PacketReceiveEvent;
-import com.github.retrooper.packetevents.protocol.packettype.PacketType;
-import com.github.retrooper.packetevents.protocol.player.User;
-import com.github.retrooper.packetevents.wrapper.configuration.client.WrapperConfigClientResourcePackStatus;
-import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientResourcePackStatus;
-import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerResourcePackRemove;
-import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerResourcePackSend;
 import dev.serverdev.antihide.config.AntiHideConfig;
 import dev.serverdev.antihide.keys.ProbeKey;
 import dev.serverdev.antihide.session.ClientSession;
 import dev.serverdev.antihide.session.PackState;
 import dev.serverdev.antihide.session.SessionRegistry;
 import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerResourcePackStatusEvent;
 import org.bukkit.plugin.Plugin;
 
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -27,10 +22,10 @@ import java.util.function.Consumer;
  * Owns the probe pack lifecycle: builds it once for the current catalogue, serves it over the
  * local HTTP endpoint, pushes it as a required pack and tracks the status the client reports.
  *
- * <p>Only {@link PackState#LOADED} enables the pack-shim classification: until the client says
- * SUCCESSFULLY_LOADED, its answers to shim keys are meaningless.</p>
+ * <p>Only {@link PackState#LOADED} makes the shim classification meaningful: until the client says
+ * SUCCESSFULLY_LOADED, its answers to shim keys are indistinguishable from a missing mod.</p>
  */
-public final class PackShimService implements PacketListener {
+public final class PackShimService implements Listener {
 
     private final Plugin plugin;
     private final SessionRegistry sessions;
@@ -65,17 +60,14 @@ public final class PackShimService implements PacketListener {
             plugin.getLogger().warning("Pack shim could not start: " + error.getMessage());
             return false;
         }
-        User user = user(player);
-        if (user == null) {
-            return false;
-        }
         UUID packId = UUID.randomUUID();
         String url = http.serve(packBytes);
         pending.put(player.getUniqueId(), new Pending(packId, player.getUniqueId(),
                 nowTick + config.probes().pack().waitTimeoutTicks(), onResult));
         session.setPackState(PackState.WAITING);
-        user.sendPacket(new WrapperPlayServerResourcePackSend(packId, url, sha1,
-                config.probes().pack().required(), null));
+        player.setResourcePack(packId, url, HexFormat.of().parseHex(sha1), (net.kyori.adventure.text.Component) null,
+                config.probes().pack().required());
+
         return true;
     }
 
@@ -90,50 +82,34 @@ public final class PackShimService implements PacketListener {
         }
     }
 
-    @Override
-    public void onPacketReceive(PacketReceiveEvent event) {
-        UUID uuid = event.getUser() == null ? null : event.getUser().getUUID();
-        if (uuid == null) {
-            return;
-        }
-        PackStatus status;
-        if (event.getPacketType() == PacketType.Play.Client.RESOURCE_PACK_STATUS) {
-            WrapperPlayClientResourcePackStatus packet = new WrapperPlayClientResourcePackStatus(event);
-            status = PackStatus.from(packet.getResult());
-        } else if (event.getPacketType() == PacketType.Configuration.Client.RESOURCE_PACK_STATUS) {
-            WrapperConfigClientResourcePackStatus packet = new WrapperConfigClientResourcePackStatus(event);
-            status = PackStatus.from(switch (packet.getResult()) {
-                case ACCEPTED -> WrapperPlayClientResourcePackStatus.Result.ACCEPTED;
-                case DECLINED -> WrapperPlayClientResourcePackStatus.Result.DECLINED;
-                case FAILED_DOWNLOAD -> WrapperPlayClientResourcePackStatus.Result.FAILED_DOWNLOAD;
-                case SUCCESSFULLY_LOADED -> WrapperPlayClientResourcePackStatus.Result.SUCCESSFULLY_LOADED;
-                case DOWNLOADED -> WrapperPlayClientResourcePackStatus.Result.DOWNLOADED;
-                case INVALID_URL -> WrapperPlayClientResourcePackStatus.Result.INVALID_URL;
-                case FAILED_RELOAD -> WrapperPlayClientResourcePackStatus.Result.FAILED_RELOAD;
-                case DISCARDED -> WrapperPlayClientResourcePackStatus.Result.DISCARDED;
-            });
-        } else {
-            return;
-        }
+    @EventHandler
+    public void onResourcePackStatus(PlayerResourcePackStatusEvent event) {
+        UUID uuid = event.getPlayer().getUniqueId();
         Pending current = pending.get(uuid);
-        if (current == null) {
+        if (current == null || !current.packId().equals(event.getID())) {
             return;
         }
+        PackStatus status = switch (event.getStatus()) {
+            case ACCEPTED -> PackStatus.ACCEPTED;
+            case DOWNLOADED -> PackStatus.DOWNLOADED;
+            case SUCCESSFULLY_LOADED -> PackStatus.SUCCESSFULLY_LOADED;
+            case DECLINED -> PackStatus.DECLINED;
+            case FAILED_DOWNLOAD -> PackStatus.FAILED_DOWNLOAD;
+            case INVALID_URL -> PackStatus.INVALID_URL;
+            case FAILED_RELOAD -> PackStatus.FAILED_RELOAD;
+            case DISCARDED -> PackStatus.DISCARDED;
+        };
         ClientSession session = sessions.get(uuid);
         if (session == null) {
             return;
         }
         PackState next = PackShimState.next(session.packState(), status);
-        if (next == session.packState() && next == PackState.WAITING) {
-            return;
-        }
+
         session.setPackState(next);
         if (next != PackState.WAITING) {
             pending.remove(uuid, current);
             plugin.getServer().getScheduler().runTask(plugin, () -> {
-                if (current.packId() != null) {
-                    removePack(uuid, current.packId());
-                }
+                removePack(uuid, current.packId());
                 current.callback().accept(next);
             });
         }
@@ -165,9 +141,8 @@ public final class PackShimService implements PacketListener {
             return;
         }
         Player online = plugin.getServer().getPlayer(player);
-        User user = online == null ? null : user(online);
-        if (user != null) {
-            user.sendPacket(new WrapperPlayServerResourcePackRemove(packId));
+        if (online != null) {
+            online.removeResourcePack(packId);
         }
     }
 
@@ -182,13 +157,5 @@ public final class PackShimService implements PacketListener {
         }
         packBytes = null;
         pending.clear();
-    }
-
-    private static User user(Player player) {
-        try {
-            return PacketEvents.getAPI().getPlayerManager().getUser(player);
-        } catch (Throwable error) {
-            return null;
-        }
     }
 }

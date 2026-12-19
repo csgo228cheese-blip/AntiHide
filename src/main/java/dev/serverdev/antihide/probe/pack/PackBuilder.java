@@ -56,8 +56,10 @@ public final class PackBuilder {
             }
         }
         String langJson = toJson(lang);
-        String meta = "{\"pack\":{\"pack_format\":15,\"supported_formats\":{\"min_inclusive\":1,"
-                + "\"max_inclusive\":999},\"description\":\"\"}}";
+        // 1.21.9+ reads min_format/max_format; older clients read pack_format/supported_formats. Both are
+        // present so one pack is accepted by 1.21 through 26.x without an "incompatible" screen.
+        String meta = "{\"pack\":{\"pack_format\":64,\"supported_formats\":{\"min_inclusive\":1,"
+                + "\"max_inclusive\":999},\"min_format\":[1,0],\"max_format\":[999,0],\"description\":\"\"}}";
 
         try {
             ByteArrayOutputStream buffer = new ByteArrayOutputStream(256 * 1024);

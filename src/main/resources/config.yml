@@ -28,7 +28,7 @@ evaluation:
     - CREATIVE
     - SPECTATOR
   # Ticks between two sign batches of the same player. 0 = back to back.
-  inter-batch-ticks: 2
+  inter-batch-ticks: 4
 
 # Active probes. Each one can be switched off independently.
 probes:
@@ -77,7 +77,7 @@ probes:
     # OFF    - never send it
     # JOIN   - push after the join delay (resource reload is visible for a moment)
     # MANUAL - only from /antihide scan
-    mode: OFF
+    mode: "OFF"
     # Required packs are applied without a confirmation screen.
     required: true
     # The pack is served by AntiHide itself. 0.0.0.0 works for players on the

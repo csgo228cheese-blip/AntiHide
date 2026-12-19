@@ -2,12 +2,12 @@
 
 Дата: 18.12.2026. Исходник: `AntiHide/research-report.md` (отчёт DeepResearch, 297 строк).
 Проверка выполнена по первоисточникам: исходники детекторов и защитных модов скачаны в
-`AntiHide/reference/`. В отчёте три уровня достоверности — «код прочитан», «заявлено»,
+`C:\Projects\ServerDev\AntiHide-reference`. В отчёте три уровня достоверности — «код прочитан», «заявлено»,
 «вывод»; здесь то же разделение, но уже для моего чтения.
 
 ## 1. Что проверено лично (код прочитан)
 
-| Источник | Файл в `reference/` | Что подтвердилось |
+| Источник | Файл в `AntiHide-reference` | Что подтвердилось |
 |---|---|---|
 | CheckHacks | `CheckHacks-PacketSignProbe.java`, `CheckHacks-CheckManager.java` | Табличка ставится пакетами через PacketEvents; NBT-формат `front_text` зависит от версии (структурные компоненты с 1.21.5, JSON-строки раньше); контрольная строка `key.forward`; строки ответа трактуются как `exploitPreventer` при сыром ключе |
 | SNITCH | `SNITCH-ProbeService.java` | Последовательность BlockChange → sign change → open editor → close window → revert; fallback `sn<base36>`; ответ, равный сырому ключу, **считается чистым** (это дефект, CheckHacks ловит именно его) |

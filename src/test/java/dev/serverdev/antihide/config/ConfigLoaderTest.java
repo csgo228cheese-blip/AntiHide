@@ -75,6 +75,16 @@ class ConfigLoaderTest {
     }
 
     @Test
+    void yamlBooleanPackModeIsTolerated() {
+        YamlConfiguration yaml = new YamlConfiguration();
+        yaml.set("probes.pack.mode", false);
+        assertEquals(PackMode.OFF, ConfigLoader.load(yaml).probes().pack().mode());
+
+        yaml.set("probes.pack.mode", "JOIN");
+        assertEquals(PackMode.JOIN, ConfigLoader.load(yaml).probes().pack().mode());
+    }
+
+    @Test
     void localhostWorksWithPackStealth() {
         YamlConfiguration yaml = new YamlConfiguration();
         yaml.set("probes.localhost.enabled", true);

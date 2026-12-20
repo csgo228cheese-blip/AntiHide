@@ -43,7 +43,7 @@ standalone and only shares the PacketEvents runtime:
 mvn clean package
 ```
 
-The plugin is written to `target/AntiScope-2.1.0.jar`.
+The plugin is written to `target/AntiScope-2.1.1.jar`.
 
 ```bash
 mvn test
@@ -56,7 +56,7 @@ orchestrator state machine and the Grim bridge.
 
 ## Install
 
-1. Put `packetevents-spigot-2.15.1.jar` and `AntiScope-2.1.0.jar` in `plugins/`.
+1. Put `packetevents-spigot-2.15.1.jar` and `AntiScope-2.1.1.jar` in `plugins/`.
 2. Restart the server. `plugins/AntiScope/config.yml`, `keys.yml`, `mods.yml` and `messages.yml` are
    created on first start.
 3. Give staff `antiscope.alerts`; the console receives alerts by default.

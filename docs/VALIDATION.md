@@ -80,3 +80,30 @@ Issues found live and fixed in this pass:
   native-ban capture uses a 5-second ban-list poll instead.
 * A shim pack pushed ~2 s after join was sometimes ignored by the client (still loading the world);
   the default join delay is now 100 ticks.
+
+## 2.1.1 live validation (2026-12-20)
+
+Reported symptom: resource-pack mod detection stopped working on a build with the cache fingerprint
+enabled (`pack:bypassed`, every translate key `FALLBACK`).
+
+Root cause: the cache probe was scheduled 60 ticks after join and pushed its packs with
+`setResourcePack`, which replaces the server's single resource-pack slot on the client. The client
+log showed one server pack at a time: the shim (`server/00000000/<id>`) was replaced by the cache
+packs (`server/00000001/...a0`, `server/00000002/...a1`) while it was still loading, so the shim
+never reached `LOADED` (20 s timeout -> `BYPASSED`) and the probes ran with no shim language.
+The obfuscated pack itself was fine: with the cache probe disabled the same build answered every
+shim key (`AH_*`, `PACK_SHIM`).
+
+Fix: the cache probe starts only after the player's probe run is classified (once per join, cleared
+on quit/reload) and pushes with `addResourcePack`, which adds a pack without replacing the shim.
+
+Live run on `testserver-ascope` (Paper 1.21.11, AntiScope 2.1.1, pack `JOIN`, cache fingerprint
+enabled with 4 packs, client: Fabric API + Simple Voice Chat + Wurst):
+
+| Check | Result |
+|---|---|
+| Sign probes after shim `LOADED` | 16 `PACK_SHIM`, 2 `PACK_LABEL` (`key.forward`, `key.push_to_talk`), 8 `FALLBACK` (keybinds) |
+| Classification | `LIKELY_MOD`, evidence `pack-label:voicechat:key.push_to_talk`, `channel:mod channel registered` |
+| Cache probe order | `cache fingerprint: probe start` only after the last sign reply; `mask=3`, device `3` recorded |
+| Client resource stack | shim and cache packs coexist: `server/00000000/9c80f1bb...` with `server/00000001/00000000-...a0` / `...a1` |
+| Unit tests | 156 tests green (`CacheFingerprintServiceTest.cachePacksAreAddedWithoutReplacingTheShimPack`) |

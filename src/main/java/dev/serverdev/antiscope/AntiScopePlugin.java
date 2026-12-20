@@ -107,6 +107,8 @@ public final class AntiScopePlugin extends JavaPlugin implements Listener {
     private EssentialsIntegration essentials;
     private CacheFingerprintService cacheFingerprint;
     private final Set<String> seenBanKeys = ConcurrentHashMap.newKeySet();
+    /** Players whose cache fingerprint probe already started this join (it runs after classification). */
+    private final Set<UUID> cacheProbed = ConcurrentHashMap.newKeySet();
     private volatile long tick;
 
     @Override
@@ -257,13 +259,6 @@ public final class AntiScopePlugin extends JavaPlugin implements Listener {
                 begin(player, false);
             }
         }, Math.max(1L, delay));
-        if (cacheFingerprint != null) {
-            getServer().getScheduler().runTaskLater(this, () -> {
-                if (player.isOnline()) {
-                    cacheFingerprint.probe(player, currentTick(), device -> onDevice(player.getUniqueId(), device));
-                }
-            }, Math.max(1L, delay + 60L));
-        }
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
@@ -289,6 +284,7 @@ public final class AntiScopePlugin extends JavaPlugin implements Listener {
         if (cacheFingerprint != null) {
             cacheFingerprint.forget(player.getUniqueId());
         }
+        cacheProbed.remove(player.getUniqueId());
         CompletableFuture<Classification> future = scanFutures.remove(player.getUniqueId());
         if (future != null) {
             future.cancel(false);
@@ -414,6 +410,22 @@ public final class AntiScopePlugin extends JavaPlugin implements Listener {
         CompletableFuture<Classification> future = scanFutures.remove(session.uuid());
         if (future != null) {
             future.complete(classification);
+        }
+        startCacheProbe(session.uuid());
+    }
+
+    /**
+     * Runs the cache fingerprint probe once per join, after the shim-dependent probing finished.
+     * The cache probe pushes its own packs; starting it while the shim pack is loading replaced the
+     * shim in the client's single server-pack slot and left every shim key unanswered.
+     */
+    private void startCacheProbe(UUID uuid) {
+        if (cacheFingerprint == null || !cacheProbed.add(uuid)) {
+            return;
+        }
+        Player online = Bukkit.getPlayer(uuid);
+        if (online != null && online.isOnline()) {
+            cacheFingerprint.probe(online, currentTick(), device -> onDevice(uuid, device));
         }
     }
 
@@ -578,6 +590,7 @@ public final class AntiScopePlugin extends JavaPlugin implements Listener {
             cacheFingerprint.clear();
             cacheFingerprint = null;
         }
+        cacheProbed.clear();
         if (config().fingerprint().cache().enabled()) {
             cacheFingerprint = new CacheFingerprintService(this, config());
             getServer().getPluginManager().registerEvents(cacheFingerprint, this);

@@ -236,6 +236,8 @@ public final class CacheFingerprintService implements Listener {
         } catch (IllegalArgumentException error) {
             hash = new byte[0];
         }
-        player.setResourcePack(id, url, hash, (net.kyori.adventure.text.Component) null, required);
+        // addResourcePack, not setResourcePack: setResourcePack replaces the server's single resource
+        // pack slot and would drop the shim pack the mod probes rely on.
+        player.addResourcePack(id, url, hash, (String) null, required);
     }
 }

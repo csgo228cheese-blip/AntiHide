@@ -122,6 +122,11 @@ pack. It is a device identifier, not a cheat signal: it is never used for classi
 punishment, only for device bans when Essentials integration is enabled (`docs/ESSENTIALS.md`). See
 `docs/PRIVACY.md`.
 
+The probe runs once per join **after** the player's probe run is classified and pushes its packs with
+`addResourcePack`. `setResourcePack` replaces the server's single resource-pack slot on the client,
+so pushing cache packs while the shim is loading displaced the shim and left every shim key
+unanswered (fixed in 2.1.1).
+
 ## Verified limitations
 
 | Client | Result on 1.21.11 (live) |

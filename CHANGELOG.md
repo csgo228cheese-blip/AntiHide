@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.1.1
+
+* **Fixed resource-pack mod detection when the cache fingerprint is enabled.** The cache probe was
+  scheduled 60 ticks after join and pushed its packs with `setResourcePack`, which replaces the
+  server's single resource-pack slot on the client. It displaced the shim pack while it was still
+  loading, so every shim key was answered with the fallback, the pack ended as `BYPASSED` and the
+  run reported `pack:bypassed` with no mod results. The cache probe now starts only after the
+  player's probe run is classified (once per join, cleared on quit/reload) and pushes with
+  `addResourcePack`, so it no longer replaces the shim pack.
+
 ## 2.1.0
 
 * **Renamed the previous ClientScope/AntiHide plugin to AntiScope** - plugin name, Maven artifact,

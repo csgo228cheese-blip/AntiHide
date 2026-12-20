@@ -1,6 +1,6 @@
-# AntiHide architecture
+# AntiScope architecture
 
-AntiHide is a standalone Paper plugin on PacketEvents. It has three layers that do not share
+AntiScope is a standalone Paper plugin on PacketEvents. It has three layers that do not share
 mutable state beyond the per-player `ClientSession`:
 
 ```
@@ -69,5 +69,5 @@ lost. `Update Sign` and `Name Item` replies are cancelled.
   `evaluation.join-delay-ticks` if the player is eligible (not bypass, not Bedrock, game mode
   allowed, TPS above `min-tps`).
 * Quit: in-flight batches are cancelled, blocks restored, pending futures cancelled, session removed.
-* `/antihide reload`: config, `keys.yml` and `messages.yml` are re-read; listeners and the
+* `/antiscope reload`: config, `keys.yml` and `messages.yml` are re-read; listeners and the
   orchestrator are rebuilt; active probe runs are forgotten.

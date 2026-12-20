@@ -1,6 +1,6 @@
 #requires -Version 5.1
 <#
-    AntiHide client rig: the shared client-rig instance pointed at testserver-ah (25622/25643).
+    AntiScope client rig: the shared client-rig instance pointed at testserver-ah (25622/25643).
     Requires that no other rig client is running (the shared rig allows one at a time).
 #>
 param(
@@ -16,7 +16,7 @@ $ErrorActionPreference = 'Stop'
 . 'C:\Projects\ServerDev\tools\client-rig\rig.ps1'
 . 'C:\Projects\ServerDev\tools\client-rig\SendInput.ps1'
 
-# point every helper from rig.ps1 at the AntiHide server
+# point every helper from rig.ps1 at the AntiScope server
 $script:RigInstanceId = $Instance
 $script:ServerDir = 'C:\Projects\ServerDev\testserver-ah'
 $script:ServerLog = Join-Path $script:ServerDir 'stdout.log'

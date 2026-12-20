@@ -1,14 +1,14 @@
-# AntiHide — дизайн (2026-12-18)
+# AntiScope — дизайн (2026-12-18)
 
 ## 1. Задача и контекст
 
-AntiHide — серверный модуль экосистемы «Anti», который определяет, **какие моды установлены у
+AntiScope — серверный модуль экосистемы «Anti», который определяет, **какие моды установлены у
 игрока** и **не фильтрует ли клиент серверные переводы**, чтобы отличать читеров от честных игроков.
 Он не изменяет мир, не отменяет игровые пакеты и не наказывает по умолчанию.
 
 Модуль стоит в одном ряду с AntiCore/AntiESP/AntiFreecam/AntiOre (видимость) и AntiBaritone
 (поведенческий детект) и передаёт подтверждённые срабатывания в AntiCheat (GrimAC-форк с
-`ExternalCheckApi`) как внешнюю проверку `antihide`.
+`ExternalCheckApi`) как внешнюю проверку `antiscope`.
 
 Источник требований — отчёт DeepResearch и его первоисточники; разбор и проверка —
 `docs/research/00-report-analysis.md`, техническая картина — `docs/research/01-vectors.md`,
@@ -24,7 +24,7 @@ AntiHide — серверный модуль экосистемы «Anti», ко
 * Опционально проверять локальный pack-URL (LiquidBounce) и кэш-фингерпринт (off by default).
 * Классифицировать клиента: CLEAN / SUSPICIOUS / LIKELY_MOD / CONFIRMED_MOD / CONFIRMED_CHEAT /
   EVASION, с доказательствами в алерте.
-* Отдавать результат в AntiCheat одной проверкой `antihide`; собственные алерты — MiniMessage.
+* Отдавать результат в AntiCheat одной проверкой `antiscope`; собственные алерты — MiniMessage.
 
 **Не-цели**
 
@@ -41,7 +41,7 @@ Sign/anvil/pack/localhost — активные пробы; brand/каналы/kn
 Плюсы: целостная картина, общие правила и тесты, простой деплой. Минусы: пак-шим тянет HTTP-сервер
 внутрь плагина.
 
-**B. Два плагина: AntiHide (пробы) + AntiHidePack (раздача паков).**
+**B. Два плагина: AntiScope (пробы) + AntiScopePack (раздача паков).**
 Плюс: pack-сервис можно вынести за прокси. Минус: два жизненных цикла, рассинхрон состояния,
 лишний конфиг; для одного сервера выгоды нет. Отклонён.
 
@@ -51,13 +51,13 @@ Sign/anvil/pack/localhost — активные пробы; brand/каналы/kn
 
 ## 4. Архитектура (вариант A)
 
-Пакет `dev.serverdev.antihide`:
+Пакет `dev.serverdev.antiscope`:
 
 ```
-AntiHidePlugin            жизненный цикл, тик-планировщик, регистрация сервисов
-api/AntiHideApi           scan(Player), profile(UUID), event PlayerClientClassifiedEvent
-command/AntiHideCommand   status|stats|check|scan|profile|reload|pack
-config/AntiHideConfig     неизменяемые record-конфиги
+AntiScopePlugin            жизненный цикл, тик-планировщик, регистрация сервисов
+api/AntiScopeApi           scan(Player), profile(UUID), event PlayerClientClassifiedEvent
+command/AntiScopeCommand   status|stats|check|scan|profile|reload|pack
+config/AntiScopeConfig     неизменяемые record-конфиги
 config/ConfigLoader       загрузка/валидация/дефолты
 text/Messages             MiniMessage
 keys/ProbeKey             id, mod, type(TRANSLATE|KEYBIND), category(HACK|DISALLOWED|UTILITY|INFO),
@@ -99,7 +99,7 @@ copy-on-write список).
 4. Нет ответа → `NO_REPLY`; при `retry-on-no-reply` — одна повторная пачка.
 5. Если sign дал `BLOCKED`/`NO_REPLY` и включена наковальня — anvil-проба.
 6. Localhost-проба — отдельно, после паков.
-7. Классификация, алерт, форвард в AntiCheat, профиль в `plugins/AntiHide/profiles/`.
+7. Классификация, алерт, форвард в AntiCheat, профиль в `plugins/AntiScope/profiles/`.
 
 ### Классификация
 
@@ -148,7 +148,7 @@ copy-on-write список).
 | `scoring.punish.enabled` | false | наказания |
 | `integrations.grim.enabled` | true | AntiCheat |
 | `integrations.grim.suppress-native-alerts` | false | отдать алерты AntiCheat |
-| `alerts.permission` | `antihide.alerts` | кто видит |
+| `alerts.permission` | `antiscope.alerts` | кто видит |
 | `debug.log-probe-payloads` | false | отладка |
 
 `keys.yml` — каталог ключей (mod, key, type, category, confidence, enabled). Встроенный набор
@@ -194,11 +194,11 @@ Live E2E (клонированный сервер `testserver-ah`, Paper 1.21.11
 * ViaFabricPlus (старый протокол) → NBT-ветка <1.21.5, без исключений;
 * повтор на Paper 26.4 (если стенд доступен) — NBT-ветка >=1.21.5.
 
-Каждый сценарий: `/antihide profile <player>` + запись в `profiles/*.json` + отсутствие ошибок в логе.
+Каждый сценарий: `/antiscope profile <player>` + запись в `profiles/*.json` + отсутствие ошибок в логе.
 
 ## 8. Grim/AntiCheat интеграция
 
-Одна проверка: id `antihide`, name `AntiHide`, description «Client mod fingerprinting (AntiHide)».
+Одна проверка: id `antiscope`, name `AntiScope`, description «Client mod fingerprinting (AntiScope)».
 Один флаг на подтверждённый вердикт (CONFIRMED_CHEAT/CONFIRMED_MOD), verbose —
 `class=CONFIRMED_CHEAT mods=[meteor-client] evidence=[sign:key.meteor-client.open-gui=RESOLVED,
 channel:fabric:...]`. EVASION и SUSPICIOUS — только нативные алерты (по умолчанию), в Grim не идут,
@@ -212,7 +212,7 @@ channel:fabric:...]`. EVASION и SUSPICIOUS — только нативные а
 * README/CHANGELOG/LICENSE (MIT), `.github/workflows/build.yml`, docs/ (ARCHITECTURE, DETECTION,
   VECTORS, GRIM, PRIVACY).
 * Релиз `v1.0.0` с jar-ассетом, темами и описанием в стиле соседей; таблицы модулей в README
-  AntiCore/AntiESP/AntiFreecam/AntiOre/AntiBaritone дополняются строкой AntiHide.
+  AntiCore/AntiESP/AntiFreecam/AntiOre/AntiBaritone дополняются строкой AntiScope.
 
 ## 10. Риски и как закрываем
 

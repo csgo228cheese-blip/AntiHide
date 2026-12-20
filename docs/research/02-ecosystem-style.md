@@ -1,4 +1,4 @@
-# Конвенции экосистемы «Anti» (для оформления AntiHide)
+# Конвенции экосистемы «Anti» (для оформления AntiScope)
 
 Проверено по локальным копиям (`repos-final/*`, `repos/AntiBaritone`) и GitHub API
 (аккаунт `csgo228cheese-blip`).
@@ -16,7 +16,7 @@
 
 Правила:
 
-* Тег = версия (`v1.0.0` у новых модулей, `1.0.0` у старых; для AntiHide берём `v1.0.0`).
+* Тег = версия (`v1.0.0` у новых модулей, `1.0.0` у старых; для AntiScope берём `v1.0.0`).
 * Release name = `<Name> <version>`, body — короткий абзац: что это, требования, политика
   наказаний по умолчанию. Jar прикладывается ассетом.
 * `CHANGELOG.md` секциями `## <version>`, пункты `*`, первая версия — `First release.`
@@ -70,7 +70,7 @@ permissions: { admin, alerts, bypass, ... default: op/false }
 ```
 
 Модули на AntiCore используют `paper-plugin.yml` с `dependencies` и `join-classpath: true`;
-AntiHide — standalone (как AntiBaritone), поэтому `plugin.yml` + `softdepend`.
+AntiScope — standalone (как AntiBaritone), поэтому `plugin.yml` + `softdepend`.
 
 ## config.yml
 
@@ -110,7 +110,7 @@ MiniMessage-строки с плейсхолдерами `%player%`, `%detail%`,
 * `register(definition)` при активации, `unregister(id)` при выключении; `flag(uuid, id, verbose)`
   на алерт; verbose ≤ 512 символов.
 * Одна проверка на модуль (AntiBaritone — `antibaritone`/`AntiBaritone`).
-* Группа в `plugins/AntiCheat/punishments.yml` с `checks: ["AntiHide"]` включает наказания.
+* Группа в `plugins/AntiCheat/punishments.yml` с `checks: ["AntiScope"]` включает наказания.
 * Отсутствие API — одна информационная строка в лог, нативные алерты продолжают работать.
 
 ## Тесты (стандарт модуля)

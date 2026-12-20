@@ -2,14 +2,14 @@
 
 EssentialsX has no dedicated ban API: `/ban` and `/tempban` resolve the user through
 `IEssentials#getUser`, add an entry to the server `BanList`, and kick the player with an
-Essentials-formatted message. AntiHide uses the same path through the Essentials API and adds the
+Essentials-formatted message. AntiScope uses the same path through the Essentials API and adds the
 cache-fingerprint device id as a **third ban parameter** next to account and IP:
 
 | Parameter | Stored in | Written by |
 |---|---|---|
 | account name | `banned-players.json` (server ban list) | EssentialsX `/ban`, `/tempban` |
 | IP | `banned-ips.json` | EssentialsX `/banip` (untouched) |
-| device id | `plugins/AntiHide/device-bans.json` | AntiHide |
+| device id | `plugins/AntiScope/device-bans.json` | AntiScope |
 
 ## How the device parameter is attached
 

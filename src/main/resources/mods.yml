@@ -1,4 +1,4 @@
-# AntiHide mod lists
+# AntiScope mod lists
 # config-version is managed by the plugin. Do not change it manually.
 config-version: 1
 
@@ -6,9 +6,9 @@ config-version: 1
 # violation. Whitelisted mods are ignored completely (their resolved keys are not
 # evidence). Mod ids are the mod field of keys.yml (for example meteor-client,
 # voicechat, sodium) or a known-pack namespace. Commands:
-#   /antihide whitelist enable|disable
-#   /antihide whitelist add|remove <mod>
-#   /antihide whitelist list
+#   /antiscope whitelist enable|disable
+#   /antiscope whitelist add|remove <mod>
+#   /antiscope whitelist list
 whitelist:
   enabled: false
   # ALERT | KICK | BAN
@@ -23,7 +23,7 @@ whitelist:
 #     action: BAN        # ALERT | KICK | BAN
 #     duration: "30d"    # empty = integrations.essentials.ban-duration (or permanent)
 # Commands:
-#   /antihide blacklist add <mod> [action] [duration] [reason...]
-#   /antihide blacklist remove <mod>
-#   /antihide blacklist list
+#   /antiscope blacklist add <mod> [action] [duration] [reason...]
+#   /antiscope blacklist remove <mod>
+#   /antiscope blacklist list
 blacklist: []

@@ -1,8 +1,44 @@
 # Changelog
 
+## 2.1.0
+
+* **Renamed the previous ClientScope/AntiHide plugin to AntiScope** - plugin name, Maven artifact,
+  package (`dev.serverdev.antiscope`), command `/antiscope` (alias `/as`), permissions
+  `antiscope.*`, data folder `plugins/AntiScope`. Existing `plugins/ClientScope` and
+  `plugins/AntiHide` configs, profiles and statistics are migrated automatically on first start.
+* **Thin-column visibility fix** (AntiCore 1.4.2) - rays and the line-of-sight pass now cross a
+  narrow column/1-thick wall (max 7 blocks, horizontal span max 2) instead of leaving a phantom
+  fill wall behind it; full walls, floors, ceilings and sealed rooms still block sight.
+* **Corner prediction** (AntiCore 1.4.2) - a bounded non-core prediction shell (6 cells through
+  open space, within 40 blocks of the eye) is revealed around visible air so turning a corner
+  does not wait for the next visibility pass.
+
+## 2.0.0
+
+* **Persistent player statistics** - one JSON file per account under `plugins/AntiScope/stats/`
+  records joins and sessions, names, resolved mods with counts and last class, evidence/detection
+  history, brands, channels, known packs, last observations, device ids, IP addresses and first/last
+  seen timestamps. Maps are bounded and writes are debounced with atomic replacement.
+* **Account chains** - `AntiScopeApi#chain`, `chainByDevice`, `statistics`,
+  `statisticsByName` and `accountIdByName` resolve the connected component of accounts sharing a
+  device id or IP and identify the primary (oldest) account as the owner.
+* **Offline stats** - `/antiscope stats <player>` works for offline accounts and shows
+  detections, devices and linked accounts.
+
+## 1.2.0
+
+* **One jar for Paper 1.21.0–26.4.0** — compile baseline 1.21 API, Java 21 bytecode,
+  PacketEvents 2.15.1; `depend: [packetevents]` so the API is always on the classpath.
+* **Device API** — `AntiScopeApi#deviceId(UUID)` returns the recorded cache-fingerprint id;
+  `PlayerDeviceIdentifiedEvent` fires asynchronously when a new device id is learned.
+* **Locales** — `language: en_EN|ru_RU`, `player-locale: true` (`Player#locale()` ru → Russian,
+  other locales → English), `messages_ru_RU.yml`; sender-aware messages in commands/alerts.
+* **AntiEvasion compatibility** — README and soft-dependency updated; AntiEvasion is the
+  authoritative ban store and consumes the device API/event.
+
 ## 1.1.1
 
-* Removed the `/antihide ban`, `/antihide unban` and `/antihide device` commands added in 1.1.0,
+* Removed the `/antiscope ban`, `/antiscope unban` and `/antiscope device` commands added in 1.1.0,
   their messages and their tab completion, plus the `integrations.essentials.ban-on-punish` and
   `ban-duration` options. `scoring.punish` again runs `scoring.punish.command` as before.
 * The Essentials device parameter itself is unchanged: staff `/ban` and `/tempban` are mirrored onto
@@ -20,14 +56,14 @@
 * **Mod whitelist and blacklist (`mods.yml`)** — strict whitelist (a detected mod outside `allowed`
   is a violation; whitelisted mods are ignored completely) and blacklist entries with their own
   action (`ALERT`, `KICK`, `BAN`), duration and reason. A blacklisted mod's resolved key confirms
-  `CONFIRMED_CHEAT` without a second signal. Commands `/antihide whitelist …` and
-  `/antihide blacklist …` persist changes to `mods.yml`.
+  `CONFIRMED_CHEAT` without a second signal. Commands `/antiscope whitelist …` and
+  `/antiscope blacklist …` persist changes to `mods.yml`.
 * **Cache-fingerprint device service** — TrackPack-style probe activated by the privacy gate:
   packs are pushed one at a time (the 1.21.11 client drops earlier pushes of a burst), a cached
   pack answers `SUCCESSFULLY_LOADED`/`DISCARDED`, a missing one `FAILED_DOWNLOAD`, a new device is
   enrolled by sending real pack URLs for half of the packs once. Device ids and account links are
   stored in `devices.json`.
-* **EssentialsX bans with the device id** — `/antihide ban|unban|device`, automatic punishment and
+* **EssentialsX bans with the device id** — `/antiscope ban|unban|device`, automatic punishment and
   staff `/ban`/`/tempban` narrowing through the Essentials API and the server ban list; device bans
   in `device-bans.json`; on-join enforcement bans another account seen on a banned device.
 * **Join delay** default raised from 40 to 100 ticks so the client finishes loading before the pack
@@ -61,12 +97,12 @@ First release.
 * **Built-in key catalogue** (25 keys: Meteor, Meteor+, Meteorist, LiquidBounce, BleachHack,
   ThunderHack, Aristois, Wurst, Freecam, SeedcrackerX, Advanced XRay, X-to-Xray, Baritone, Litematica,
   Simple Voice Chat canary, Sodium, OptiFine, Xaero, Tweakeroo), user-overridable in `keys.yml`.
-* **AntiCheat integration** — one `antihide` external check, one flag per confirmed result with class,
+* **AntiCheat integration** — one `antiscope` external check, one flag per confirmed result with class,
   mods and evidence in verbose; native alerts and punishment optionally suppressed.
 * **Guards** — Bedrock/Floodgate exclusion, bypass permission, game-mode and TPS skips, join delay,
   max concurrent players, batch timeout, single retry, per-player sessions.
-* **Commands** `/antihide status|stats|check|scan|profile|reload`, MiniMessage alerts in
-  `messages.yml`, JSON profile per classification, `AntiHideApi` service and
+* **Commands** `/antiscope status|stats|check|scan|profile|reload`, MiniMessage alerts in
+  `messages.yml`, JSON profile per classification, `AntiScopeApi` service and
   `PlayerClientClassifiedEvent`.
 * 123 unit tests. Live validation on Paper 1.21.11 against vanilla, Simple Voice Chat, Meteor Client,
   Wurst, ExploitPreventer and with the silent pack — see `docs/VALIDATION.md`.

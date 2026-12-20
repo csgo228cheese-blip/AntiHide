@@ -1,27 +1,28 @@
-name: AntiHide
+name: AntiScope
 version: '${project.version}'
-main: dev.serverdev.antihide.AntiHidePlugin
+main: dev.serverdev.antiscope.AntiScopePlugin
 api-version: '1.21'
 authors: [ServerDev]
-description: Client mod and translation-filter detection (AntiHide module of the ServerDev stack)
+description: Client mod detection, device profiling and persistent player statistics
 load: POSTWORLD
-softdepend: [PacketEvents, AntiCore, floodgate, Geyser-Spigot, AntiCheat, GrimAC]
+depend: [packetevents]
+softdepend: [AntiCore, floodgate, Geyser-Spigot, AntiCheat, GrimAC, AntiEvasion, AuthMe]
 commands:
-  antihide:
-    description: AntiHide administration
-    usage: /antihide <status|stats|check|scan|profile|reload>
-    aliases: [ah]
-    permission: antihide.admin
+  antiscope:
+    description: AntiScope administration
+    usage: /antiscope <status|stats|check|scan|profile|reload>
+    aliases: [as]
+    permission: antiscope.admin
 permissions:
-  antihide.admin:
-    description: Access to /antihide
+  antiscope.admin:
+    description: Access to /antiscope
     default: op
-  antihide.alerts:
-    description: Receive AntiHide alerts
+  antiscope.alerts:
+    description: Receive AntiScope alerts
     default: op
-  antihide.scan:
+  antiscope.scan:
     description: Start an on-demand probe
     default: op
-  antihide.bypass:
+  antiscope.bypass:
     description: Player is never probed
     default: false

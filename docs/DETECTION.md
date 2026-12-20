@@ -1,6 +1,6 @@
 # Detection model
 
-AntiHide turns observations into one of six classes. Classification is a pure function
+AntiScope turns observations into one of six classes. Classification is a pure function
 (`eval/ClientClassifier`) over a `SessionSnapshot`; the alert policy (`eval/AlertPolicy`) then
 decides what may happen.
 
@@ -58,7 +58,7 @@ tool, not proof of cheating: it is never forwarded or punished.
 | pack bypass/failure | 2 |
 | `NO_REPLY` / `BLANK` | 1 |
 
-The score is reported in the alert, the `/antihide stats` output and the AntiCheat verbose payload;
+The score is reported in the alert, the `/antiscope stats` output and the AntiCheat verbose payload;
 the class itself is rule-based, not threshold-based, so a single strong key never becomes a cheat
 verdict on its own.
 
@@ -67,7 +67,7 @@ verdict on its own.
 * One alert per player per `scoring.alert-cooldown-seconds` (120 s by default).
 * `scoring.punish.enabled` defaults to `false`. When enabled, the command runs only for
   `CONFIRMED_CHEAT`; `%player%` is replaced.
-* When AntiCheat accepts the flag and `integrations.grim.suppress-native-alerts` is `true`, AntiHide
+* When AntiCheat accepts the flag and `integrations.grim.suppress-native-alerts` is `true`, AntiScope
   stops sending its own alert and skips `scoring.punish`: AntiCheat owns alerts, VL, history and
   punishments.
 

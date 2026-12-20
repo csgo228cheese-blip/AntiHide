@@ -1,6 +1,6 @@
 # Privacy
 
-AntiHide has two vectors that identify more than installed mods. Both are off by default and
+AntiScope has two vectors that identify more than installed mods. Both are off by default and
 refuse to run unless the administrator opts in.
 
 ## Cache fingerprint (`fingerprint.cache`)
@@ -11,7 +11,7 @@ a missing one `FAILED_DOWNLOAD`; the statuses form a bit mask that survives acco
 
 What it is: a device identifier. What it is not: proof of cheating. It can link accounts that share
 a computer, which is personal data in the EU and needs a lawful basis and disclosure in the server
-rules. AntiHide therefore:
+rules. AntiScope therefore:
 
 * ships it disabled;
 * refuses to enable it unless `fingerprint.cache.acknowledge-privacy: true`;
@@ -34,7 +34,7 @@ checks one configured port, never a range, and only after a player joined. It is
 default and requires the silent pack, because the failed download would otherwise show a plaque in
 the corner.
 
-## What AntiHide does not do
+## What AntiScope does not do
 
 * No shader overrides (they can crash a player's client).
 * No companion mod, no client-side installation, no reading of client files.

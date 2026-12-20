@@ -20,5 +20,5 @@ jobs:
       - name: Upload plugin jar
         uses: actions/upload-artifact@v4
         with:
-          name: AntiHide
-          path: target/AntiHide-*.jar
+          name: AntiScope
+          path: target/AntiScope-*.jar

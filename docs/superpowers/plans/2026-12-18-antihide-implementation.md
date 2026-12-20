@@ -1,21 +1,21 @@
-# AntiHide Implementation Plan
+# AntiScope Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Серверный Paper-плагин AntiHide, который определяет моды и фильтры переводов у клиента (sign/anvil/pack-shim/brand/channels/known packs, опционально localhost и cache fingerprint), классифицирует клиента и передаёт подтверждённые срабатывания в AntiCheat.
+**Goal:** Серверный Paper-плагин AntiScope, который определяет моды и фильтры переводов у клиента (sign/anvil/pack-shim/brand/channels/known packs, опционально localhost и cache fingerprint), классифицирует клиента и передаёт подтверждённые срабатывания в AntiCheat.
 
 **Architecture:** Один standalone-плагин (как AntiBaritone) на PacketEvents: пассивный сбор сигналов + последовательные активные пробы с состоянием на игрока, чистый классификатор и политика алертов, рефлексивный мост в GrimAC-форк. Пак-шим — собственный HTTP-сервер и генерируемый «невидимый» пак, выключен по умолчанию.
 
 **Tech Stack:** Java 21 (runtime 21–25), Maven, Paper API 1.21.11, PacketEvents 2.15.1, Adventure/MiniMessage, JUnit 5.
 
-**Spec:** `AntiHide/docs/superpowers/specs/2026-12-18-antihide-design.md`
-(разбор источников: `AntiHide/docs/research/00-report-analysis.md`, `01-vectors.md`, `02-ecosystem-style.md`)
+**Spec:** `AntiScope/docs/superpowers/specs/2026-12-18-antiscope-design.md`
+(разбор источников: `AntiScope/docs/research/00-report-analysis.md`, `01-vectors.md`, `02-ecosystem-style.md`)
 
 ## Global Constraints
 
-* Пакет `dev.serverdev.antihide`; `groupId dev.serverdev`, artifact `antihide`, `finalName AntiHide-${project.version}`.
+* Пакет `dev.serverdev.antiscope`; `groupId dev.serverdev`, artifact `antiscope`, `finalName AntiScope-${project.version}`.
 * `maven.compiler.release=21`, UTF-8, JUnit 5.11.4, surefire `trimStackTrace=false`.
-* `plugin.yml`: `main: dev.serverdev.antihide.AntiHidePlugin`, `api-version: '1.21'`, `load: POSTWORLD`, `softdepend: [PacketEvents, AntiCore, floodgate, Geyser-Spigot, AntiCheat, GrimAC]`.
+* `plugin.yml`: `main: dev.serverdev.antiscope.AntiScopePlugin`, `api-version: '1.21'`, `load: POSTWORLD`, `softdepend: [PacketEvents, AntiCore, floodgate, Geyser-Spigot, AntiCheat, GrimAC]`.
 * Никакого изменения мира: `Update Sign`/`Name Item` отменяются, блок и block entity восстанавливаются.
 * Наказания по умолчанию выключены (`scoring.punish.enabled: false`); EVASION и SUSPICIOUS никогда не наказываются автоматически.
 * `probes.anvil.enabled`, `probes.pack.enabled`, `probes.localhost.enabled`, `fingerprint.cache.enabled` по умолчанию `false`.
@@ -38,22 +38,22 @@
 ### Task 1: Каркас проекта и конфиг
 
 **Files:**
-- Create: `AntiHide/pom.xml`, `AntiHide/plugin.yml`, `AntiHide/config.yml`, `AntiHide/messages.yml`, `AntiHide/keys.yml`, `AntiHide/.gitignore`, `AntiHide/LICENSE`, `AntiHide/.github/workflows/build.yml`
-- Create: `AntiHide/src/main/java/dev/serverdev/antihide/config/AntiHideConfig.java`
-- Create: `AntiHide/src/main/java/dev/serverdev/antihide/config/ConfigLoader.java`
-- Create: `AntiHide/src/main/java/dev/serverdev/antihide/text/Messages.java`
-- Test: `AntiHide/src/test/java/dev/serverdev/antihide/config/ConfigLoaderTest.java`
+- Create: `AntiScope/pom.xml`, `AntiScope/plugin.yml`, `AntiScope/config.yml`, `AntiScope/messages.yml`, `AntiScope/keys.yml`, `AntiScope/.gitignore`, `AntiScope/LICENSE`, `AntiScope/.github/workflows/build.yml`
+- Create: `AntiScope/src/main/java/dev/serverdev/antiscope/config/AntiScopeConfig.java`
+- Create: `AntiScope/src/main/java/dev/serverdev/antiscope/config/ConfigLoader.java`
+- Create: `AntiScope/src/main/java/dev/serverdev/antiscope/text/Messages.java`
+- Test: `AntiScope/src/test/java/dev/serverdev/antiscope/config/ConfigLoaderTest.java`
 
 **Interfaces:**
 - Produces:
-  - `record AntiHideConfig(boolean enabled, Evaluation evaluation, Sign sign, Anvil anvil, Pack pack, Localhost localhost, KnownPacks knownPacks, Brand brand, Cache cache, Scoring scoring, Alerts alerts, Grim grim, Debug debug)` with nested records named exactly like the YAML sections.
+  - `record AntiScopeConfig(boolean enabled, Evaluation evaluation, Sign sign, Anvil anvil, Pack pack, Localhost localhost, KnownPacks knownPacks, Brand brand, Cache cache, Scoring scoring, Alerts alerts, Grim grim, Debug debug)` with nested records named exactly like the YAML sections.
   - `enum PackMode { OFF, JOIN, DEFERRED, MANUAL }` (значение `pack.mode`).
-  - `ConfigLoader.load(org.bukkit.configuration.file.FileConfiguration)` -> `AntiHideConfig`; `ConfigLoader.defaults()` -> `AntiHideConfig`.
+  - `ConfigLoader.load(org.bukkit.configuration.file.FileConfiguration)` -> `AntiScopeConfig`; `ConfigLoader.defaults()` -> `AntiScopeConfig`.
   - `Messages(Plugin)` caches MiniMessage components; `Messages.get(String key, Map<String,String>)` -> `Component`; `Messages.reload()`.
 
 - [ ] **Step 1: Write the failing test** — `ConfigLoaderTest.defaultsMatchDocumentedValues`: asserts `enabled=true`, `sign.keysPerSign()==3`, `sign.timeoutTicks()==40`, `sign.controlKey().equals("key.forward")`, `pack.mode()==PackMode.OFF`, `anvil.enabled()==false`, `localhost.enabled()==false`, `cache.enabled()==false`, `scoring.punishEnabled()==false`, `grim.enabled()==true`.
 - [ ] **Step 2: Run** `mvn -q -Dtest=ConfigLoaderTest test` — compile failure (class missing).
-- [ ] **Step 3: Implement** `AntiHideConfig` records, `ConfigLoader` (clamp: keysPerSign 1..3, timeout 5..200, budget 0..20, port 1..65535), `Messages`; write `pom.xml`, `plugin.yml`, `config.yml`, `messages.yml`, `keys.yml` (empty default `keys: []`), `.gitignore` (`target/`, `*.log`), MIT LICENSE, workflow (temurin 21, `mvn -B -U clean package`, upload `target/AntiHide-*.jar`).
+- [ ] **Step 3: Implement** `AntiScopeConfig` records, `ConfigLoader` (clamp: keysPerSign 1..3, timeout 5..200, budget 0..20, port 1..65535), `Messages`; write `pom.xml`, `plugin.yml`, `config.yml`, `messages.yml`, `keys.yml` (empty default `keys: []`), `.gitignore` (`target/`, `*.log`), MIT LICENSE, workflow (temurin 21, `mvn -B -U clean package`, upload `target/AntiScope-*.jar`).
 - [ ] **Step 4: Add** `ConfigLoaderTest.clampsOutOfRangeValues` and `ConfigLoaderTest.cacheRequiresPrivacyAcknowledgement` (при `cache.enabled=true` и `acknowledgePrivacy=false` загрузчик пишет WARNING и возвращает `cache.withEnabled(false)`).
 - [ ] **Step 5: Run** `mvn -q test` — 3 tests pass.
 - [ ] **Step 6: Commit** `git commit -m "add project skeleton and config loader"`.
@@ -211,7 +211,7 @@
 - Test: `probe/ProbeOrchestratorTest.java`
 
 **Interfaces:**
-- Produces: `enum ProbeStep { WAITING_JOIN, WAITING_PACK, SIGN, ANVIL, LOCALHOST, CACHE, DONE }`; `ProbeOrchestrator(Plugin, AntiHideConfig, ProbeServices, SessionRegistry)`; `void onJoin(ClientSession)`; `void onTick(long tick)`; `void onSignReply(SignBatch, String[])`; `void onPackState(UUID, PackState)`; `interface ProbeServices { void startSign(ClientSession, List<List<ProbeKey>>, Consumer<...>); ... }`.
+- Produces: `enum ProbeStep { WAITING_JOIN, WAITING_PACK, SIGN, ANVIL, LOCALHOST, CACHE, DONE }`; `ProbeOrchestrator(Plugin, AntiScopeConfig, ProbeServices, SessionRegistry)`; `void onJoin(ClientSession)`; `void onTick(long tick)`; `void onSignReply(SignBatch, String[])`; `void onPackState(UUID, PackState)`; `interface ProbeServices { void startSign(ClientSession, List<List<ProbeKey>>, Consumer<...>); ... }`.
 - Rules: не более `evaluation.max-concurrent-players` сессий в активной фазе; паузы `inter-batch-ticks`; таймаут `sign.timeout-ticks`; `retry-on-no-reply` один раз; после sign, если блокировано и anvil.enabled — anvil; финал — classify+alert.
 
 - [ ] **Step 1: Failing test** `advancesAfterReply`, `timeoutClosesBatchAndMarksNoReply`, `respectsMaxConcurrentPlayers`, `anvilOnlyAfterBlockedSign`.
@@ -294,7 +294,7 @@
 - Create: `integration/GrimCheck.java`, `integration/GrimBridge.java`, `integration/GrimIntegration.java`
 - Test: `integration/GrimIntegrationTest.java`, `src/test/java/ac/grim/grimac/api/...` (фейковый API, как в AntiBaritone)
 - Interfaces:
-  - `GrimCheck.INSTANCE` с `id()="antihide"`, `name()="AntiHide"`, `description()`.
+  - `GrimCheck.INSTANCE` с `id()="antiscope"`, `name()="AntiScope"`, `description()`.
   - `GrimIntegration.forward(ClientSession, Classification) -> int`; `status(config)` -> `active|unavailable|disabled`; `reload(config)`; `shutdown()`.
   - `GrimBridge.activate(GrimCheck)`, `flag(UUID, String, String)`, `deactivate()`, `MAX_VERBOSE=512`.
 - Rules: регистрация при enable, unregister при disable; legacy `GrimAC`; отсутствие API — одна info-строка; verbose = `class=..., mods=[...], evidence=[...]` с обрезкой.
@@ -317,11 +317,11 @@
 ### Task 18: Команда и сообщения
 
 **Files:**
-- Create: `command/AntiHideCommand.java`; `messages.yml` (дополнить)
+- Create: `command/AntiScopeCommand.java`; `messages.yml` (дополнить)
 - Test: `command/CommandArgumentsTest.java`
 
 **Interfaces:**
-- Produces: `boolean onCommand(...)` для `status|stats [player]|check <player>|scan <player>|profile <player>|reload`; `List<String> onTabComplete(...)`; `static List<String> CommandArguments.subcommands()`; permission checks `antihide.admin`, `antihide.scan`.
+- Produces: `boolean onCommand(...)` для `status|stats [player]|check <player>|scan <player>|profile <player>|reload`; `List<String> onTabComplete(...)`; `static List<String> CommandArguments.subcommands()`; permission checks `antiscope.admin`, `antiscope.scan`.
 - `scan` запускает принудительную проверку (обход join-delay), `profile` печатает JSON-снапшот и путь файла.
 
 - [ ] **Step 1: Failing test** `tabCompleteFiltersByPrefix`, `scanRequiresPermission` (без Bukkit — тестировать чистую функцию фильтрации).
@@ -330,15 +330,15 @@
 ### Task 19: Сборка плагина и публичный API
 
 **Files:**
-- Create: `AntiHidePlugin.java`, `api/AntiHideApi.java`, `api/AntiHideApiImpl.java`, `api/PlayerClientClassifiedEvent.java`
-- Test: `PluginSmokeTest.java` (проверка, что все реестры создаются без Bukkit через конструкторы), `api/AntiHideApiTest.java`
+- Create: `AntiScopePlugin.java`, `api/AntiScopeApi.java`, `api/AntiScopeApiImpl.java`, `api/PlayerClientClassifiedEvent.java`
+- Test: `PluginSmokeTest.java` (проверка, что все реестры создаются без Bukkit через конструкторы), `api/AntiScopeApiTest.java`
 
 **Interfaces:**
-- Produces: `AntiHidePlugin` c `onEnable/onDisable/reloadPlugin/config()/sessions()/grim()/api()`; сервис `AntiHideApi` в `ServicesManager`: `Classification classifyNow(Player)`, `CompletableFuture<Classification> scan(Player)`, `Optional<SessionSnapshot> profile(UUID)`; событие `PlayerClientClassifiedEvent(UUID, Classification)` (async).
+- Produces: `AntiScopePlugin` c `onEnable/onDisable/reloadPlugin/config()/sessions()/grim()/api()`; сервис `AntiScopeApi` в `ServicesManager`: `Classification classifyNow(Player)`, `CompletableFuture<Classification> scan(Player)`, `Optional<SessionSnapshot> profile(UUID)`; событие `PlayerClientClassifiedEvent(UUID, Classification)` (async).
 - Wiring: PacketEvents init check (иначе disable с сообщением), регистрация listeners, scheduler 1 тик, команда, Grim reload, `saveDefaultConfig`, `saveResource("keys.yml")`.
 
 - [ ] **Step 1: Failing test** `apiReturnsEmptyWhenNoSession`, `eventCarriesClassification`.
-- [ ] **Step 2: Run** — fail; implement; **run** `mvn -q clean package` — BUILD SUCCESS, jar в `target/AntiHide-1.0.0.jar`.
+- [ ] **Step 2: Run** — fail; implement; **run** `mvn -q clean package` — BUILD SUCCESS, jar в `target/AntiScope-1.0.0.jar`.
 - [ ] **Step 3: Commit**.
 
 ### Task 20: Документация модуля
@@ -358,8 +358,8 @@
 - Create: `tools/` (скрипты стенда: клон сервера, запуск, RCON, сценарии) — по образцу `tools/ab_server.ps1`/`client-rig`.
 - Modify: `testserver-ah/` (клон `testserver-ab`, порт 25622/RCON 25623).
 
-- [ ] **Step 1:** Склонировать `testserver-ab` -> `testserver-ah`, поставить `AntiHide-1.0.0.jar` + PacketEvents 2.15.1 + AntiCheat; поднять, проверить загрузку.
-- [ ] **Step 2:** vanilla-клиент (rig): `/antihide scan <player>` -> CLEAN, 0 confirmed, в логе нет исключений.
+- [ ] **Step 1:** Склонировать `testserver-ab` -> `testserver-ah`, поставить `AntiScope-1.0.0.jar` + PacketEvents 2.15.1 + AntiCheat; поднять, проверить загрузку.
+- [ ] **Step 2:** vanilla-клиент (rig): `/antiscope scan <player>` -> CLEAN, 0 confirmed, в логе нет исключений.
 - [ ] **Step 3:** Meteor: `CONFIRMED_CHEAT`, evidence `key.meteor-client.open-gui=RESOLVED`.
 - [ ] **Step 4:** Wurst: brand/channels сигналы, вердикт не ниже SUSPICIOUS, без ложного CONFIRMED.
 - [ ] **Step 5:** ExploitPreventer: EVASION (сырой ключ/контроль) или pack-shim `PACK_BYPASS`; наказания нет.
@@ -371,8 +371,8 @@
 
 ### Task 22: Релиз и экосистема
 
-- [ ] **Step 1:** `git init`, первый коммит, `gh repo create csgo228cheese-blip/AntiHide --public --source . --push`.
+- [ ] **Step 1:** `git init`, первый коммит, `gh repo create csgo228cheese-blip/AntiScope --public --source . --push`.
 - [ ] **Step 2:** Topics: `anticheat, minecraft, paper-plugin, packetevents, mod-detection, fingerprinting`; description «Client mod and translation-filter detection for Paper 1.21.11».
 - [ ] **Step 3:** Tag `v1.0.0`, release с jar-ассетом и текстом в стиле соседей.
-- [ ] **Step 4:** Свежие клоны AntiCore/AntiESP/AntiFreecam/AntiOre/AntiBaritone -> добавить строку AntiHide в таблицу модулей -> PR/push (по одной, с проверкой diff).
+- [ ] **Step 4:** Свежие клоны AntiCore/AntiESP/AntiFreecam/AntiOre/AntiBaritone -> добавить строку AntiScope в таблицу модулей -> PR/push (по одной, с проверкой diff).
 - [ ] **Step 5:** Финальная проверка: `mvn clean test` с нуля, `git status` чист, релиз скачивается и запускается на стенде.

@@ -3,8 +3,8 @@
 Server: cloned Paper 1.21.11 build 132 (`testserver-ah`, port 25622, RCON 25643), PacketEvents
 2.15.1, AntiCheat `2.3.75-c8a0c55`, Java 25 runtime. Clients: the shared client-rig instance
 (`ah-test`: Fabric API 0.141.7, Simple Voice Chat 2.6.27, plus one test mod per run), launched
-through PolyMC with quickplay to `127.0.0.1:25622`; assertions through `/antihide stats|check`
-over RCON and the JSON profile in `plugins/AntiHide/profiles/`.
+through PolyMC with quickplay to `127.0.0.1:25622`; assertions through `/antiscope stats|check`
+over RCON and the JSON profile in `plugins/AntiScope/profiles/`.
 
 | # | Client | Result | Evidence |
 |---|---|---|---|
@@ -51,7 +51,7 @@ over RCON and the JSON profile in `plugins/AntiHide/profiles/`.
 ## 1.1.0 live validation (2026-12-19)
 
 Server: same clone, plus EssentialsX 2.22.0. Clients: the `ah-test` rig instance.
-Note: the `/antihide ban` and `/antihide unban` commands used in scenarios 5–6 were removed in
+Note: the `/antiscope ban` and `/antiscope unban` commands used in scenarios 5–6 were removed in
 1.1.1; those rows document the underlying Essentials device-ban behaviour, which is now reached
 through staff `/ban` and the blacklist `BAN` action.
 
@@ -61,13 +61,13 @@ through staff `/ban` and the blacklist `BAN` action.
 | 2 | Reading the same pack with desktop tools | `Expand-Archive`: "Split or spanned archives are not supported"; `tar`: no entries; Python `zipfile`: `BadZipFile: File name in directory 'pack.mcmeta' and header b'' differ`; Java `ZipFile` (what Minecraft uses) reads every entry |
 | 3 | Cache fingerprint, first join | 4 dead-URL packs: `FAILED_DOWNLOAD` for all → mask 0 → enrolment of two real packs (`SUCCESSFULLY_LOADED`) |
 | 4 | Cache fingerprint, next join | two cached packs `SUCCESSFULLY_LOADED`, two `FAILED_DOWNLOAD` → mask 3 → device `3` stored in `devices.json` |
-| 5 | `/antihide ban ooooomagad 1h test-ban` | ban list entry "banned by AntiHide: test-ban"; `device-bans.json` linked to device `3` with 1h expiry |
-| 6 | `/antihide unban ooooomagad` | account pardoned, device ban removed |
+| 5 | `/antiscope ban ooooomagad 1h test-ban` | ban list entry "banned by AntiScope: test-ban"; `device-bans.json` linked to device `3` with 1h expiry |
+| 6 | `/antiscope unban ooooomagad` | account pardoned, device ban removed |
 | 7 | Native console/RCON `ban ooooomagad native3` | ban-list poll mirrored it to device `3` (`source: Essentials`) |
 | 8 | Account pardoned via Essentials `/unban`, client rejoins | device ban re-applied: "Device 3 is banned (native3): banning ooooomagad", Essentials ban + kick, 0 players online |
 | 9 | Strict whitelist with `voicechat` allowed | `CLEAN` (whitelisted mod ignored) |
 | 10 | Whitelist enabled, `voicechat` removed | `CONFIRMED_MOD` with `not-whitelisted: voicechat` |
-| 11 | Blacklist `voicechat` action `KICK` | player kicked with "[AntiHide] Blacklisted mod" |
+| 11 | Blacklist `voicechat` action `KICK` | player kicked with "[AntiScope] Blacklisted mod" |
 
 Issues found live and fixed in this pass:
 

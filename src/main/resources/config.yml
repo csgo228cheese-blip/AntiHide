@@ -1,6 +1,11 @@
-# AntiHide configuration
+# AntiScope configuration
 # config-version is managed by the plugin. Do not change it manually.
 config-version: 1
+
+# Console/non-player language: en_EN or ru_RU.
+language: en_EN
+# Follow each player's Minecraft locale: ru -> Russian, any other -> English.
+player-locale: true
 
 # Master switch. When false no packet is recorded, no probe is sent and no
 # detector runs. Passive brand/channel collection is disabled too.
@@ -76,11 +81,11 @@ probes:
     # OFF | JOIN | MANUAL
     # OFF    - never send it
     # JOIN   - push after the join delay (resource reload is visible for a moment)
-    # MANUAL - only from /antihide scan
+    # MANUAL - only from /antiscope scan
     mode: "OFF"
     # Required packs are applied without a confirmation screen.
     required: true
-    # The pack is served by AntiHide itself. 0.0.0.0 works for players on the
+    # The pack is served by AntiScope itself. 0.0.0.0 works for players on the
     # same machine or when the port is reachable; set public-url when the
     # server is behind NAT or a proxy (https://cdn.example.com/packs).
     bind: 0.0.0.0
@@ -120,7 +125,7 @@ probes:
   brand:
     enabled: true
 
-  # AntiHide normally refuses to run probes that would show a toast (localhost,
+  # AntiScope normally refuses to run probes that would show a toast (localhost,
   # cache) unless the silent pack is active. Set this to true only if you accept
   # the visible plaque on failure.
   stealth:
@@ -136,7 +141,7 @@ fingerprint:
     acknowledge-privacy: false
     # Fixed packs the client is asked for with a dead URL. A pack the client
     # already has cached answers DISCARDED (bit 1), a missing one FAILED_DOWNLOAD
-    # (bit 0). Serve the real files from anywhere; AntiHide only needs the ids.
+    # (bit 0). Serve the real files from anywhere; AntiScope only needs the ids.
     # A player with a new device (mask 0) is enrolled automatically: real URLs for
     # half of the packs are sent once so the next join produces a non-zero id.
     enroll: true
@@ -153,16 +158,16 @@ scoring:
   # Punishment is opt-in and only ever applies to CONFIRMED_CHEAT.
   punish:
     enabled: false
-    command: "kick %player% [AntiHide] Cheat client detected"
+    command: "kick %player% [AntiScope] Cheat client detected"
 
 # Optional AntiCheat (GrimAC fork) integration.
 integrations:
   grim:
-    # Forward confirmed results as the external check `antihide`. Requires the
-    # ServerDev AntiCheat build with ExternalCheckApi; without it AntiHide keeps
+    # Forward confirmed results as the external check `antiscope`. Requires the
+    # ServerDev AntiCheat build with ExternalCheckApi; without it AntiScope keeps
     # its own alerts.
     enabled: true
-    # When AntiCheat accepts the flags, do not send AntiHide's own alerts or run
+    # When AntiCheat accepts the flags, do not send AntiScope's own alerts or run
     # scoring.punish: AntiCheat owns alerts, VL, history and punishments.
     suppress-native-alerts: false
   essentials:
@@ -176,11 +181,11 @@ integrations:
     capture-native-bans: true
 
 alerts:
-  permission: antihide.alerts
+  permission: antiscope.alerts
   console: true
 
 debug:
   # Log every probe line and every reply (very verbose, for calibration).
   log-probe-payloads: false
-  # Write one JSON profile per classified player under plugins/AntiHide/profiles.
+  # Write one JSON profile per classified player under plugins/AntiScope/profiles.
   dump-profiles: true

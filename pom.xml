@@ -5,10 +5,10 @@
     <modelVersion>4.0.0</modelVersion>
 
     <groupId>dev.serverdev</groupId>
-    <artifactId>antihide</artifactId>
-    <version>1.1.1</version>
+    <artifactId>antiscope</artifactId>
+    <version>2.1.0</version>
     <packaging>jar</packaging>
-    <name>AntiHide</name>
+    <name>AntiScope</name>
     <description>Client mod and translation-filter detection for Paper 1.21.11</description>
 
     <properties>
@@ -62,7 +62,7 @@
     </dependencies>
 
     <build>
-        <finalName>AntiHide-${project.version}</finalName>
+        <finalName>AntiScope-${project.version}</finalName>
         <resources>
             <resource>
                 <directory>src/main/resources</directory>
@@ -101,7 +101,7 @@
                             <createDependencyReducedPom>false</createDependencyReducedPom>
                             <artifactSet>
                                 <includes>
-                                    <include>dev.serverdev:antihide</include>
+                                    <include>dev.serverdev:antiscope</include>
                                 </includes>
                             </artifactSet>
                         </configuration>

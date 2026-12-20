@@ -1,15 +1,19 @@
-# AntiHide
+# AntiScope
 
-Server-side **client mod and translation-filter detection** for **Paper 1.21.11**. AntiHide asks the
+Server-side **client mod and translation-filter detection** for **Paper 1.21.0–26.4.0**. AntiScope asks the
 client's own language and keybind tables which mods it has, without any client-side mod: a phantom
 sign (MC-265322), an optional anvil fallback, an optional silent probe pack, and the passive signals
 every client already sends (brand, channels, known packs). Results are classified with evidence and
 forwarded to AntiCheat as one external check. Server-side mod whitelist/blacklist policies turn a
-detection into an alert, kick or ban, and the cache-fingerprint device id extends EssentialsX bans
-with a third identifier so alt accounts on the same computer are banned on join. AntiHide never
+detection into an alert, kick or ban. Every join, resolved mod, detection, brand, channel, known
+pack, device id, IP and session is also kept in persistent per-account statistics under
+`plugins/AntiScope/stats/`; `/antiscope stats <player>` works for online and offline accounts,
+and AntiEvasion's `/chain` uses `AntiScopeApi#chain` to show accounts linked through shared
+devices or IPs. The cache-fingerprint device id is exposed through `AntiScopeApi#deviceId` and
+`PlayerDeviceIdentifiedEvent` for `/ban-device` and super-ban evasion propagation. AntiScope never
 modifies the world and never cancels gameplay packets.
 
-AntiHide is the client-identification module of the ServerDev stack. Like AntiBaritone it is
+AntiScope is the client-identification module of the ServerDev stack. Like AntiBaritone it is
 standalone and only shares the PacketEvents runtime:
 
 | Module | Responsibility |
@@ -17,17 +21,20 @@ standalone and only shares the PacketEvents runtime:
 | [AntiCore](https://github.com/csgo228cheese-blip/AntiCore) | Terrain cache, ray tracing and visibility core |
 | [AntiFreecam](https://github.com/csgo228cheese-blip/AntiFreecam) | Terrain and block visibility |
 | [AntiESP](https://github.com/csgo228cheese-blip/AntiESP) | Entity visibility |
-| [AntiOre](https://github.com/csgo228cheese-blip/AntiOre) | Ore hiding |
+| [AntiXray](https://github.com/csgo228cheese-blip/AntiXray) | Ray-traced ore hiding |
 | [AntiBaritone](https://github.com/csgo228cheese-blip/AntiBaritone) | Baritone and pathfinding-automation detection |
-| **AntiHide** (this plugin) | Client mod and translation-filter detection (standalone) |
+| **AntiScope** (this plugin) | Client mod detection, device ids and persistent player statistics |
+| [AntiCheat](https://github.com/csgo228cheese-blip/AntiCheat) | Simulation anticheat with ServerDev detection extensions |
 
 ## Requirements
 
-* Paper 1.21.11 (or a compatible fork)
-* Java 21
+* Paper 1.21.0–26.4.0 (or a compatible fork)
+* Java 21 for 1.21.x, Java 25 for 26.x
 * PacketEvents 2.15.1 (installed as a server plugin)
 * Optional: AntiCheat with the external-check API for alert forwarding
-* Optional: EssentialsX for bans (a missing plugin falls back to the vanilla ban list)
+* Optional: AntiEvasion 1.2.0 for account/IP/device bans
+* Optional: AuthMe 5.7.0 for super-ban propagation on completed login
+* Optional: EssentialsX for native name-ban mirroring
 * Optional: Floodgate/Geyser (Bedrock players are excluded when present)
 
 ## Build
@@ -36,26 +43,26 @@ standalone and only shares the PacketEvents runtime:
 mvn clean package
 ```
 
-The plugin is written to `target/AntiHide-1.1.0.jar`.
+The plugin is written to `target/AntiScope-2.1.0.jar`.
 
 ```bash
 mvn test
 ```
 
-152 unit tests covering NBT encoding for both protocol branches, batch/nonce matching, key parsing,
+155 unit tests covering NBT encoding for both protocol branches, batch/nonce matching, key parsing,
 the classifier and alert policy, the pack builder (including the extraction-protected ZIP reader),
 mod whitelist/blacklist policy, the cache fingerprint state machine and device stores, the
 orchestrator state machine and the Grim bridge.
 
 ## Install
 
-1. Put `packetevents-spigot-2.15.1.jar` and `AntiHide-1.1.0.jar` in `plugins/`.
-2. Restart the server. `plugins/AntiHide/config.yml`, `keys.yml`, `mods.yml` and `messages.yml` are
+1. Put `packetevents-spigot-2.15.1.jar` and `AntiScope-2.1.0.jar` in `plugins/`.
+2. Restart the server. `plugins/AntiScope/config.yml`, `keys.yml`, `mods.yml` and `messages.yml` are
    created on first start.
-3. Give staff `antihide.alerts`; the console receives alerts by default.
-4. Optional AntiCheat: add a group with `checks: ["AntiHide"]` to `plugins/AntiCheat/punishments.yml`.
+3. Give staff `antiscope.alerts`; the console receives alerts by default.
+4. Optional AntiCheat: add a group with `checks: ["AntiScope"]` to `plugins/AntiCheat/punishments.yml`.
 
-AntiHide does not require AntiCore, AntiCheat or Floodgate. PacketEvents is its only required external
+AntiScope does not require AntiCore, AntiCheat or Floodgate. PacketEvents is its only required external
 plugin.
 
 ## How it works
@@ -109,24 +116,23 @@ See [`docs/DETECTION.md`](docs/DETECTION.md) for the exact rules and
   completely: their resolved keys are not evidence.
 * **Blacklist**: a mod with its own action, reason and optional duration. A resolved key of a
   blacklisted mod confirms `CONFIRMED_CHEAT` even without a second signal.
-* Managed in game with `/antihide whitelist …` and `/antihide blacklist …`; changes are saved to
-  `mods.yml` immediately. `KICK` kicks the player with the reason; `BAN` uses the Essentials
-  integration (or the vanilla ban list when Essentials is absent).
+* Managed in game with `/antiscope whitelist …` and `/antiscope blacklist …`; changes are saved to
+  `mods.yml` immediately. `KICK` kicks the player with the reason; `BAN` is handled by
+  AntiEvasion when installed, or by the
+  configured punishment command otherwise.
 
-### EssentialsX bans with the device id
+### Device ids and AntiEvasion
 
-With `integrations.essentials.enabled` and the cache fingerprint enabled, the device id becomes the
-third ban parameter next to account and IP:
+With the cache fingerprint enabled, AntiScope records a per-device id and exposes it to
+AntiEvasion through `AntiScopeApi#deviceId(UUID)`; when a device is first identified it fires the
+async `PlayerDeviceIdentifiedEvent`. AntiEvasion owns `/ban-device` and `/superban`; AntiScope does
+not write or enforce its own device bans. See [`docs/PRIVACY.md`](docs/PRIVACY.md) for the privacy
+gate.
 
-* Staff `/ban` and `/tempban` (in-game, console, RCON, other plugins) are detected by polling the
-  ban list and mirrored to the target's device id when it is known.
-* The blacklist `BAN` action bans through EssentialsX (`IEssentials` user lookup + the same server
-  ban list its `/ban` uses) and stores the device ban.
-* On join, a player whose device id has an active device ban is banned through Essentials with the
-  original reason and expiry and kicked.
-
-See [`docs/ESSENTIALS.md`](docs/ESSENTIALS.md) for the flow and data files, and
-[`docs/PRIVACY.md`](docs/PRIVACY.md) for the privacy gate.
+`AntiScopeApi` (Bukkit `ServicesManager`) provides `classification(UUID)`, `profile(UUID)`,
+`deviceId(UUID)`, `scan(Player)`, `classifyNow(Player)`, `statistics(UUID)`, `statisticsByName(String)`,
+`accountIdByName(String)`, `chain(UUID)` and `chainByDevice(String)`; its listener contract is
+documented in [`docs/GRIM.md`](docs/GRIM.md).
 
 ## Configuration
 
@@ -169,7 +175,7 @@ See [`docs/ESSENTIALS.md`](docs/ESSENTIALS.md) for the flow and data files, and
 | `scoring.alert-cooldown-seconds` | 120 | per-player alert cooldown |
 | `scoring.punish.enabled` | false | opt-in punishment for CONFIRMED_CHEAT |
 | `scoring.punish.command` | kick … | command with `%player%` |
-| `alerts.permission` | `antihide.alerts` | who receives alerts |
+| `alerts.permission` | `antiscope.alerts` | who receives alerts |
 | `integrations.grim.enabled` | true | forward confirmed results to AntiCheat |
 | `integrations.grim.suppress-native-alerts` | false | let AntiCheat own alerts and punishments |
 | `debug.log-probe-payloads` | false | log every probe line and reply |
@@ -180,41 +186,48 @@ built-in one; `enabled: false` removes it from probing while keeping it visible.
 
 ## AntiCheat integration
 
-When the ServerDev AntiCheat build with `ExternalCheckApi` is installed, AntiHide registers one
-external check, `antihide` (`AntiHide`). Every `CONFIRMED_CHEAT` and `CONFIRMED_MOD` result records
+When the ServerDev AntiCheat build with `ExternalCheckApi` is installed, AntiScope registers one
+external check, `antiscope` (`AntiScope`). Every `CONFIRMED_CHEAT` and `CONFIRMED_MOD` result records
 one violation; the verbose text names the class, the resolved mods and the evidence. `EVASION` and
 `SUSPICIOUS` stay on native alerts. A stock GrimAC without the API is skipped with one informational
 log line and detection continues.
 
 ```yaml
 Punishments:
-  AntiHide:
+  AntiScope:
     remove-violations-after: 3600
     checks:
-      - "AntiHide"
+      - "AntiScope"
     commands:
       - "1:1 [alert]"
       - "1:1 [log]"
-      - "3:1 kick %player% [AntiHide] Cheat client detected"
+      - "3:1 kick %player% [AntiScope] Cheat client detected"
 ```
 
-See [`docs/GRIM.md`](docs/GRIM.md) for the contract and the public `AntiHideApi` service.
+See [`docs/GRIM.md`](docs/GRIM.md) for the contract and the public `AntiScopeApi` service.
+
+## Localization
+
+`language: en_EN|ru_RU` selects `messages.yml` or `messages_ru_RU.yml`.
+`player-locale: true` follows each player's `Player#locale()` (`ru` → Russian, any other
+locale → English); console and non-player senders use `language`. Missing RU keys fall
+back to the bundled English file.
 
 ## Commands and permissions
 
 | Command | Permission | Description |
 |---|---|---|
-| `/antihide status` | `antihide.admin` | sessions, probed, confirmed, alerts, AntiCheat state, TPS |
-| `/antihide stats <player>` | `antihide.admin` | class, mods, score, brand, channel count, pack state |
-| `/antihide check <player>` | `antihide.admin` | evidence list for the last classification |
-| `/antihide scan <player>` | `antihide.scan` | start an on-demand probe run |
-| `/antihide profile <player>` | `antihide.admin` | write and print the JSON profile path |
-| `/antihide whitelist <add\|remove\|list\|enable\|disable> [mod]` | `antihide.admin` | manage the strict whitelist |
-| `/antihide blacklist <add\|remove\|list> [mod] [action] [duration] [reason...]` | `antihide.admin` | manage blacklisted mods |
-| `/antihide reload` | `antihide.admin` | reload `config.yml`, `keys.yml`, `mods.yml`, `messages.yml` |
+| `/antiscope status` | `antiscope.admin` | sessions, probed, confirmed, alerts, AntiCheat state, TPS |
+| `/antiscope stats <player>` | `antiscope.admin` | persisted class, mods, detections, devices, linked accounts and joins (online or offline) |
+| `/antiscope check <player>` | `antiscope.admin` | evidence list for the last classification |
+| `/antiscope scan <player>` | `antiscope.scan` | start an on-demand probe run |
+| `/antiscope profile <player>` | `antiscope.admin` | write and print the JSON profile path |
+| `/antiscope whitelist <add\|remove\|list\|enable\|disable> [mod]` | `antiscope.admin` | manage the strict whitelist |
+| `/antiscope blacklist <add\|remove\|list> [mod] [action] [duration] [reason...]` | `antiscope.admin` | manage blacklisted mods |
+| `/antiscope reload` | `antiscope.admin` | reload `config.yml`, `keys.yml`, `mods.yml`, `messages.yml` |
 
-`antihide.bypass` (default `false`) excludes a player from every probe. The console receives alerts
-by default; staff need `antihide.alerts` for chat alerts.
+`antiscope.bypass` (default `false`) excludes a player from every probe. The console receives alerts
+by default; staff need `antiscope.alerts` for chat alerts.
 
 ## Privacy
 
@@ -234,7 +247,7 @@ for bans. See [`docs/PRIVACY.md`](docs/PRIVACY.md).
   is still detected as `EVASION`.
 * **A required shim pack** shows the vanilla confirmation screen once for a client that has never
   accepted a server pack on that server; after one acceptance the client applies it automatically.
-* AntiHide reports installed mods and translation filters. A mod resolved from a key is not proof of
+* AntiScope reports installed mods and translation filters. A mod resolved from a key is not proof of
   cheating on its own: `CONFIRMED_CHEAT` needs a cheat key and a second independent signal, and the
   alert carries the evidence for staff.
 * No packet is cancelled except the probe replies (`Update Sign`, `Name Item`).

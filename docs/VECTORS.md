@@ -1,6 +1,6 @@
 # Vectors
 
-Every vector AntiHide implements, how it is configured, and what it cannot see. The research behind
+Every vector AntiScope implements, how it is configured, and what it cannot see. The research behind
 each one (sources, packet captures, counter-measures) is in `docs/research/01-vectors.md` (Russian).
 
 ## 1. Sign probe (MC-265322) — on by default

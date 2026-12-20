@@ -1,7 +1,7 @@
 #requires -Version 5.1
 <#
     Focuses the Minecraft window of a process, optionally clicks at absolute screen coordinates and
-    optionally sends a key. Used by the AntiHide live validation runs.
+    optionally sends a key. Used by the AntiScope live validation runs.
 #>
 param(
     [Parameter(Mandatory)][int]$ProcessId,

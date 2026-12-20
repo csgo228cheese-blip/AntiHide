@@ -1,0 +1,56 @@
+package dev.serverdev.antiscope.probe.pack;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.util.Arrays;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class PackHttpServerTest {
+
+    private PackHttpServer server;
+
+    @AfterEach
+    void stop() {
+        if (server != null) {
+            server.stop();
+        }
+    }
+
+    @Test
+    void servesExactBytesAnd404sUnknownPaths() throws Exception {
+        server = new PackHttpServer("127.0.0.1", 0, "");
+        byte[] pack = PackBuilder.build(java.util.List.of(), true);
+        String url = server.serve(pack);
+
+        HttpClient client = HttpClient.newHttpClient();
+        HttpResponse<byte[]> response = client.send(
+                HttpRequest.newBuilder(URI.create(url)).GET().build(),
+                HttpResponse.BodyHandlers.ofByteArray());
+
+        assertEquals(200, response.statusCode());
+        assertTrue(Arrays.equals(pack, response.body()));
+        assertEquals(PackBuilder.sha1(pack), PackBuilder.sha1(response.body()));
+
+        HttpResponse<Void> missing = client.send(
+                HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + server.boundPort() + "/ah/none.zip"))
+                        .GET().build(),
+                HttpResponse.BodyHandlers.discarding());
+        assertEquals(404, missing.statusCode());
+    }
+
+    @Test
+    void publicUrlOverridesHost() {
+        server = new PackHttpServer("127.0.0.1", 0, "https://cdn.example.com/packs/");
+        String url = server.serve(PackBuilder.build(java.util.List.of(), true));
+
+        assertTrue(url.startsWith("https://cdn.example.com/packs/ah/"));
+        assertTrue(url.endsWith(".zip"));
+    }
+}

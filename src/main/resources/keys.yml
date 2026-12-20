@@ -1,6 +1,6 @@
-# AntiHide key catalogue.
+# AntiScope key catalogue.
 #
-# The built-in catalogue (keys with "builtin: true" in /antihide stats) is
+# The built-in catalogue (keys with "builtin: true" in /antiscope stats) is
 # compiled into the plugin and updated with every release. This file only holds
 # your overrides and additions; an entry with the same "id" as a built-in key
 # replaces it (use "enabled: false" to drop a key you disagree with).

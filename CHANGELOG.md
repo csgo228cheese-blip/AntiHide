@@ -1,5 +1,24 @@
 # Changelog
 
+## 2.1.3
+
+* **26.3 slow-client sign probe fix:** the first timed-out batch is now **re-sent unchanged**
+  (same position, nonce, fallbacks and keys) instead of generating a new nonce that orphaned a
+  late reply. `probes.sign.timeout-ticks` default raised from 40 to 120 ticks (6 s, 12 s with the
+  one resend), which lets a 26.3 client that queues sign screens during world load answer the
+  first batch and keeps the remaining batches in order. The pack wait timeout default is 300 ticks
+  (15 s) so the first-join vanilla server-pack prompt is not replaced by sign probes too early.
+* **Static probe pack URL:** `probes.pack.public-url` may now be a complete `http(s)` URL ending
+  in `.zip`. AntiScope then pushes that static pack (e.g. a GitHub release asset) and does not
+  start the embedded HTTP server or need an exposed extra port. Pack bytes are deterministic for
+  the default `keys.yml` (`antiscope-probe-pack.zip` attached to the release).
+* **Diagnostics:** pack push timeouts are logged with a warning.
+* **26.3 live validation:** on Paper 26.3 with a real Minecraft 26.3 Fabric client the shim pack
+  downloads and loads (`PACK_SHIM` replies), and the sign probe resolves `key.meteor-client.*`
+  from Meteor Client 26.3-60 (`CONFIRMED_CHEAT`). Missing checks on 26.3 production were caused
+  by `probes.pack.mode: OFF`, `probes.sign.on-join: false`, an unreachable pack URL and the old
+  40-tick timeout losing queued sign batches.
+
 ## 2.1.2
 
 * **Probe pack URL resolution fixed.** With `probes.pack.bind: 0.0.0.0` and an empty

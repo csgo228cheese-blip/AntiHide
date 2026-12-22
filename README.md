@@ -43,7 +43,7 @@ standalone and only shares the PacketEvents runtime:
 mvn clean package
 ```
 
-The plugin is written to `target/AntiScope-2.1.2.jar`.
+The plugin is written to `target/AntiScope-2.1.3.jar`.
 
 ```bash
 mvn test
@@ -56,7 +56,7 @@ orchestrator state machine and the Grim bridge.
 
 ## Install
 
-1. Put `packetevents-spigot-2.15.1.jar` and `AntiScope-2.1.2.jar` in `plugins/`.
+1. Put `packetevents-spigot-2.15.1.jar` and `AntiScope-2.1.3.jar` in `plugins/`.
 2. Restart the server. `plugins/AntiScope/config.yml`, `keys.yml`, `mods.yml` and `messages.yml` are
    created on first start.
 3. Give staff `antiscope.alerts`; the console receives alerts by default.
@@ -147,7 +147,7 @@ documented in [`docs/GRIM.md`](docs/GRIM.md).
 | `probes.sign.enabled` | true | sign probe (global, including `/antiscope scan`) |
 | `probes.sign.on-join` | true | run the virtual-sign probe on normal join; false keeps the pack check and manual scan while skipping the sign table at join |
 | `probes.sign.keys-per-sign` | 3 | probe keys per sign (nonce follows) |
-| `probes.sign.timeout-ticks` | 40 | reply deadline |
+| `probes.sign.timeout-ticks` | 120 | reply deadline; the timed-out batch is re-sent once with the same nonce/fallbacks |
 | `probes.sign.retry-on-no-reply` | true | retry a timed-out batch once |
 | `probes.sign.wrap` | `PERCENT_S` | `PLAIN`, `PERCENT_S`, `WITH` |
 | `probes.sign.control-key` | `key.forward` | filter control line |
@@ -156,8 +156,8 @@ documented in [`docs/GRIM.md`](docs/GRIM.md).
 | `probes.pack.mode` | `OFF` | `OFF`, `JOIN`, `MANUAL` |
 | `probes.pack.required` | true | push the pack as required |
 | `probes.pack.bind` / `port` | `0.0.0.0` / 0 | embedded HTTP endpoint (0 = ephemeral; use a fixed exposed port behind NAT/panel) |
-| `probes.pack.public-url` | empty | reachable URL prefix (`http(s)://...`), or empty to use the player's server hostname + fixed `port`; `server.properties` `resource-pack` is not required |
-| `probes.pack.wait-timeout-ticks` | 200 | wait for `SUCCESSFULLY_LOADED` |
+| `probes.pack.public-url` | empty | reachable URL prefix (`http(s)://...`), or empty to use the player's server hostname + fixed `port`; a complete URL ending in `.zip` pushes that static pack and skips the embedded HTTP server; `server.properties` `resource-pack` is not required |
+| `probes.pack.wait-timeout-ticks` | 300 | wait for `SUCCESSFULLY_LOADED`; a fresh client profile first shows the vanilla server-pack prompt |
 | `probes.pack.keep-after-probe` | true | keep the pack applied |
 | `probes.pack.silent` | true | blank notification strings + transparent toast sprite |
 | `probes.pack.protection` | `OBFUSCATED` | `OBFUSCATED` (extraction-protected ZIP) or `NONE` (debug) |

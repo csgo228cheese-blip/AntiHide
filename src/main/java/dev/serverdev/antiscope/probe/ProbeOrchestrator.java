@@ -30,6 +30,12 @@ public final class ProbeOrchestrator {
     public interface Transport {
         boolean sendSign(UUID uuid, List<ProbeKey> keys, long nowTick);
 
+        /**
+         * Re-sends the timed-out batch with the same position, nonce and fallbacks and a fresh
+         * deadline; returns true when it was sent.
+         */
+        boolean resendSign(UUID uuid, long nowTick);
+
         /** True when the in-flight sign batch passed its deadline without a reply. */
         boolean pollSignTimeout(UUID uuid, long nowTick);
 
@@ -144,8 +150,12 @@ public final class ProbeOrchestrator {
             if (!transport.pollSignTimeout(run.session.uuid(), nowTick)) {
                 return;
             }
+            if (config.probes().sign().retryOnNoReply() && !run.retried
+                    && transport.resendSign(run.session.uuid(), nowTick)) {
+                run.retried = true;
+                return;
+            }
             markNoReply(run, nowTick);
-            run.signBlocked = true;
         }
         List<ProbeKey> next = run.batches.poll();
         if (next == null) {
@@ -231,11 +241,6 @@ public final class ProbeOrchestrator {
         }
         for (ProbeKey key : run.current) {
             run.session.record(new KeyObservation(key, SignalKind.NO_REPLY, "", nowTick));
-        }
-        if (config.probes().sign().retryOnNoReply() && !run.retried
-                && transport.sendSign(run.session.uuid(), run.current, nowTick)) {
-            run.retried = true;
-            return;
         }
         transport.cancelSign(run.session.uuid());
         run.current = null;

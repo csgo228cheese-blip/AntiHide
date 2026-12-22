@@ -28,10 +28,18 @@ class ProbeOrchestratorTest {
         final Set<UUID> pending = new HashSet<>();
         boolean timeout;
         int anvilCalls;
+        int resends;
 
         @Override
         public boolean sendSign(UUID uuid, List<ProbeKey> keys, long nowTick) {
             batches.add(List.copyOf(keys));
+            pending.add(uuid);
+            return true;
+        }
+
+        @Override
+        public boolean resendSign(UUID uuid, long nowTick) {
+            resends++;
             pending.add(uuid);
             return true;
         }
@@ -143,9 +151,11 @@ class ProbeOrchestratorTest {
         assertEquals(1, transport.batches.size());
 
         orchestrator.onTick(41);
-        assertEquals(2, transport.batches.size(), "one retry is sent");
+        assertEquals(1, transport.batches.size(), "retry resends the same batch instead of a new one");
+        assertEquals(1, transport.resends, "one retry resend is sent");
 
         orchestrator.onTick(82);
+        assertEquals(1, transport.resends, "only one resend per batch");
         assertEquals(1, results.size());
         assertEquals(ClientClass.SUSPICIOUS, results.get(0).clientClass());
         assertTrue(session.observations().values().stream()

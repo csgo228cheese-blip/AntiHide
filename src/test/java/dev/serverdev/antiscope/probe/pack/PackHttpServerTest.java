@@ -58,6 +58,15 @@ class PackHttpServerTest {
     }
 
     @Test
+    void staticZipPublicUrlIsRecognised() {
+        assertTrue(PackShimService.isStaticPackUrl("https://cdn.example.com/antiscope-pack.zip"));
+        assertTrue(PackShimService.isStaticPackUrl(" https://cdn.example.com/PACK.ZIP "));
+        assertTrue(!PackShimService.isStaticPackUrl("https://cdn.example.com/packs/"));
+        assertTrue(!PackShimService.isStaticPackUrl(""));
+        assertTrue(!PackShimService.isStaticPackUrl(null));
+    }
+
+    @Test
     void publicUrlOverridesHost() {
         server = new PackHttpServer("127.0.0.1", 0, "https://cdn.example.com/packs/");
         String url = server.serve(PackBuilder.build(java.util.List.of(), true));

@@ -49,9 +49,11 @@ probes:
     # keybind) or a nonce, so 3 is the maximum useful value.
     keys-per-sign: 3
     # How long the client may take to answer one batch (Update Sign packet).
-    timeout-ticks: 40
-    # Re-send a batch once when no reply arrived (a single lost batch is not
-    # evidence of anything).
+    # 26.3 clients can queue sign screens while the world is still loading;
+    # 120 ticks (6 s) plus one resend gives a slow first batch up to 12 s.
+    timeout-ticks: 120
+    # Re-send the same batch (same nonce/fallbacks) once when no reply arrived
+    # (a single lost batch is not evidence of anything).
     retry-on-no-reply: true
     # PLAIN        -> the bare translatable component
     # PERCENT_S    -> translate("%s", <probe>), hides the key from top-level filters
@@ -96,11 +98,17 @@ probes:
     # pack packet. If public-url is empty, AntiScope uses the hostname each
     # player connected to plus the bound port, which requires a fixed exposed
     # port; port 0 is a random local port and will not work behind NAT.
+    # If public-url is a complete http(s) URL ending in .zip (for example a
+    # GitHub release asset), AntiScope pushes that static pack and does not
+    # start the embedded HTTP server; regenerate/upload the pack when keys.yml
+    # or pack.silent/protection changes.
     bind: 0.0.0.0
     port: 0
     public-url: ""
-    # How long the client may take to report SUCCESSFULLY_LOADED.
-    wait-timeout-ticks: 200
+    # How long the client may take to report SUCCESSFULLY_LOADED. A fresh
+    # client profile shows the vanilla server-pack prompt first, so allow time
+    # to accept it before the sign probes replace the prompt screen.
+    wait-timeout-ticks: 300
     # Keep the pack applied after the probe. false removes it again (a second
     # resource reload).
     keep-after-probe: true

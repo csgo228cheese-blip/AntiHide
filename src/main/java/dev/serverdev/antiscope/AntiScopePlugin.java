@@ -637,6 +637,17 @@ public final class AntiScopePlugin extends JavaPlugin implements Listener {
         }
 
         @Override
+        public boolean resendSign(UUID uuid, long nowTick) {
+            Player player = Bukkit.getPlayer(uuid);
+            if (player == null || !player.isOnline()) {
+                return false;
+            }
+            return signService.resendLast(player, config().probes().sign().wrap(),
+                    config().probes().sign().probeYOffset(), nowTick,
+                    config().probes().sign().timeoutTicks()) != null;
+        }
+
+        @Override
         public boolean pollSignTimeout(UUID uuid, long nowTick) {
             Player player = Bukkit.getPlayer(uuid);
             if (player == null) {

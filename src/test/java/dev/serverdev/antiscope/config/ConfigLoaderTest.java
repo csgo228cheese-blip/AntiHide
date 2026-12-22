@@ -17,10 +17,11 @@ class ConfigLoaderTest {
         assertTrue(config.probes().sign().enabled());
         assertTrue(config.probes().sign().onJoin());
         assertEquals(3, config.probes().sign().keysPerSign());
-        assertEquals(40, config.probes().sign().timeoutTicks());
+        assertEquals(120, config.probes().sign().timeoutTicks());
         assertEquals("key.forward", config.probes().sign().controlKey());
         assertEquals(PackMode.OFF, config.probes().pack().mode());
         assertEquals(PackProtection.OBFUSCATED, config.probes().pack().protection());
+        assertEquals(300, config.probes().pack().waitTimeoutTicks());
         assertFalse(config.probes().anvil().enabled());
         assertFalse(config.probes().localhost().enabled());
         assertFalse(config.fingerprint().cache().enabled());

@@ -35,6 +35,9 @@ import java.util.concurrent.ConcurrentHashMap;
  * Sends the MC-265322 sign probe: a phantom oak sign a few blocks below the player, the probe
  * components as its front text, an open-sign-editor packet and an immediate close-window packet.
  * Nothing is written to the world; the real block state is restored one tick later.
+ *
+ * <p>A timed-out batch can be resent with the same nonce, fallbacks and position, so a slow client
+ * that answers late still matches the batch instead of producing an unmatched reply.</p>
  */
 public final class SignProbeService {
 
@@ -46,6 +49,7 @@ public final class SignProbeService {
     private final java.util.function.Consumer<String> debugLog;
     private final SecureRandom random = new SecureRandom();
     private final Map<UUID, InFlight> pending = new ConcurrentHashMap<>();
+    private final Map<UUID, SignBatch> expired = new ConcurrentHashMap<>();
 
     public SignProbeService(Plugin plugin) {
         this(plugin, message -> { });
@@ -101,20 +105,61 @@ public final class SignProbeService {
 
         String nonce = randomString(NONCE_LENGTH);
         List<String> fallbacks = new ArrayList<>(keys.size());
+        for (int i = 0; i < keys.size(); i++) {
+            fallbacks.add(randomString(FALLBACK_LENGTH));
+        }
+        SignBatch batch = new SignBatch(new Vector3i(bx, y, bz), keys, nonce, fallbacks, nowTick + timeoutTicks);
+        sendPackets(user, batch, wrap);
+        pending.put(player.getUniqueId(), new InFlight(batch, location, original, nowTick + 1));
+        debugLog.accept("sign probe sent to " + player.getName() + " at " + batch.pos() + " keys=" + keys
+                + " nonce=" + nonce + " fallbacks=" + fallbacks);
+        return batch;
+    }
+
+    /**
+     * Re-sends the batch that just timed out with the same position, nonce, fallbacks and keys,
+     * but a fresh deadline. The client may answer either copy; both carry the same nonce.
+     */
+    public SignBatch resendLast(Player player, WrapMode wrap, int yOffset, long nowTick,
+                                int timeoutTicks) {
+        SignBatch batch = expired.remove(player.getUniqueId());
+        if (batch == null) {
+            return null;
+        }
+        User user = user(player);
+        if (user == null) {
+            return null;
+        }
+        World world = player.getWorld();
+        Vector3i pos = batch.pos();
+        Location location = new Location(world, pos.getX(), pos.getY(), pos.getZ());
+        Block block = location.getBlock();
+        if (block.getState() instanceof TileState) {
+            return null;
+        }
+        BlockData original = block.getBlockData();
+        SignBatch updated = batch.withDeadline(nowTick + timeoutTicks);
+        sendPackets(user, updated, wrap);
+        pending.put(player.getUniqueId(), new InFlight(updated, location, original, nowTick + 1));
+        debugLog.accept("sign probe resent to " + player.getName() + " at " + updated.pos() + " keys="
+                + updated.keys() + " nonce=" + updated.nonce() + " fallbacks=" + updated.fallbacks());
+        return updated;
+    }
+
+    private static void sendPackets(User user, SignBatch batch, WrapMode wrap) {
         List<Component> lines = new ArrayList<>(SignNbt.LINES);
-        for (ProbeKey key : keys) {
-            String fallback = randomString(FALLBACK_LENGTH);
-            fallbacks.add(fallback);
+        for (int i = 0; i < batch.keys().size(); i++) {
+            ProbeKey key = batch.keys().get(i);
+            String fallback = i < batch.fallbacks().size() ? batch.fallbacks().get(i) : "";
             if (key.type() == KeyType.KEYBIND) {
                 lines.add(SignNbt.keybind(key.id()));
             } else {
                 lines.add(SignNbt.wrapped(key.id(), fallback, wrap));
             }
         }
-        lines.add(Component.text(nonce));
+        lines.add(Component.text(batch.nonce()));
 
-        Vector3i pos = new Vector3i(bx, y, bz);
-        SignBatch batch = new SignBatch(pos, keys, nonce, fallbacks, nowTick + timeoutTicks);
+        Vector3i pos = batch.pos();
         ClientVersion version = user.getClientVersion();
         NBTCompound nbt = SignNbt.build(lines, version);
         WrappedBlockState signState = StateTypes.OAK_SIGN.createBlockState(version);
@@ -123,10 +168,6 @@ public final class SignProbeService {
         user.sendPacket(new WrapperPlayServerBlockEntityData(pos, BlockEntityTypes.SIGN, nbt));
         user.sendPacket(new WrapperPlayServerOpenSignEditor(pos, true));
         user.sendPacket(new WrapperPlayServerCloseWindow(0));
-        pending.put(player.getUniqueId(), new InFlight(batch, location, original, nowTick + 1));
-        debugLog.accept("sign probe sent to " + player.getName() + " at " + pos + " keys=" + keys
-                + " nonce=" + nonce + " fallbacks=" + fallbacks);
-        return batch;
     }
 
     /** Called from the packet listener (Netty thread). Returns the matching batch, if any. */
@@ -153,8 +194,8 @@ public final class SignProbeService {
         if (inFlight == null) {
             return null;
         }
-        boolean expired = nowTick > inFlight.batch.deadlineTick();
-        if (!inFlight.answered && !expired) {
+        boolean timedOut = nowTick > inFlight.batch.deadlineTick();
+        if (!inFlight.answered && !timedOut) {
             return null;
         }
         if (nowTick < inFlight.revertAtTick) {
@@ -162,11 +203,15 @@ public final class SignProbeService {
         }
         pending.remove(player.getUniqueId(), inFlight);
         restore(player, inFlight.location, inFlight.original);
+        if (!inFlight.answered) {
+            expired.put(player.getUniqueId(), inFlight.batch);
+        }
         return inFlight.answered ? null : inFlight.batch;
     }
 
     /** Restores every pending block of a player (quit, disable, forced cancel). */
     public void clear(Player player) {
+        expired.remove(player.getUniqueId());
         InFlight inFlight = pending.remove(player.getUniqueId());
         if (inFlight != null && player.isOnline()) {
             restore(player, inFlight.location, inFlight.original);
@@ -175,6 +220,7 @@ public final class SignProbeService {
 
     /** Restores the block of an answered probe right away (called from the reply handler). */
     public void finish(Player player) {
+        expired.remove(player.getUniqueId());
         InFlight inFlight = pending.remove(player.getUniqueId());
         if (inFlight != null && player.isOnline()) {
             restore(player, inFlight.location, inFlight.original);
@@ -186,6 +232,7 @@ public final class SignProbeService {
     }
 
     private void expire(UUID uuid) {
+        expired.remove(uuid);
         InFlight inFlight = pending.remove(uuid);
         if (inFlight == null) {
             return;

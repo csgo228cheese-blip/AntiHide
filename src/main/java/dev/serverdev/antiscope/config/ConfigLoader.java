@@ -53,7 +53,7 @@ public final class ConfigLoader {
                 signSec.getBoolean("enabled", true),
                 signSec.getBoolean("on-join", true),
                 clamp(signSec.getInt("keys-per-sign", 3), 1, 3),
-                clamp(signSec.getInt("timeout-ticks", 40), 5, 200),
+                clamp(signSec.getInt("timeout-ticks", 120), 5, 200),
                 signSec.getBoolean("retry-on-no-reply", true),
                 wrap,
                 nonBlank(signSec.getString("control-key", "key.forward"), "key.forward"),
@@ -102,7 +102,7 @@ public final class ConfigLoader {
                 bind,
                 packPort,
                 publicUrl,
-                clamp(packSec.getInt("wait-timeout-ticks", 200), 20, 2400),
+                clamp(packSec.getInt("wait-timeout-ticks", 300), 20, 2400),
                 packSec.getBoolean("keep-after-probe", true),
                 packSec.getBoolean("silent", true),
                 protection);

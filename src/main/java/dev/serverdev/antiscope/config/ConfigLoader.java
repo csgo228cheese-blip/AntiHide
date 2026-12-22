@@ -51,6 +51,7 @@ public final class ConfigLoader {
         }
         AntiScopeConfig.Sign sign = new AntiScopeConfig.Sign(
                 signSec.getBoolean("enabled", true),
+                signSec.getBoolean("on-join", true),
                 clamp(signSec.getInt("keys-per-sign", 3), 1, 3),
                 clamp(signSec.getInt("timeout-ticks", 40), 5, 200),
                 signSec.getBoolean("retry-on-no-reply", true),
@@ -88,12 +89,19 @@ public final class ConfigLoader {
         } catch (RuntimeException error) {
             warnings.add("probes.pack.protection '" + rawProtection + "' is invalid; using OBFUSCATED");
         }
+        int packPort = clamp(packSec.getInt("port", 0), 0, 65535);
+        String publicUrl = nonBlank(packSec.getString("public-url", ""), "");
+        if (!publicUrl.isEmpty() && !publicUrl.regionMatches(true, 0, "http://", 0, 7)
+                && !publicUrl.regionMatches(true, 0, "https://", 0, 8)) {
+            warnings.add("probes.pack.public-url '" + publicUrl + "' is not an http(s) URL and was ignored");
+            publicUrl = "";
+        }
         AntiScopeConfig.Pack pack = new AntiScopeConfig.Pack(
                 mode,
                 packSec.getBoolean("required", true),
                 bind,
-                clamp(packSec.getInt("port", 0), 0, 65535),
-                packSec.getString("public-url", ""),
+                packPort,
+                publicUrl,
                 clamp(packSec.getInt("wait-timeout-ticks", 200), 20, 2400),
                 packSec.getBoolean("keep-after-probe", true),
                 packSec.getBoolean("silent", true),

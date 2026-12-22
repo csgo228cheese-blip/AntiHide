@@ -1,5 +1,22 @@
 # Changelog
 
+## 2.1.2
+
+* **Probe pack URL resolution fixed.** With `probes.pack.bind: 0.0.0.0` and an empty
+  `probes.pack.public-url` the plugin used to advertise `http://127.0.0.1:<random>` to every
+  client, so remote players could never download the shim pack. The URL now uses `public-url`
+  when set, otherwise the hostname the player connected to (`Player#getVirtualHost`) plus the
+  bound port. Wildcard/loopback addresses are rejected with a clear warning instead of being sent
+  to clients. A fixed exposed HTTP port (or `public-url`) is still required behind port-forwarding
+  panels/NAT; `server.properties` `resource-pack` is not used and does not need to be enabled.
+* **`probes.sign.on-join`** - a separate switch for the virtual-sign probe on normal player join.
+  Set it to `false` to skip sign batches/tables at join while still allowing `/antiscope scan` and
+  the pack check. `probes.sign.enabled: false` still disables the sign probe everywhere.
+* The shim pack push uses `addResourcePack` (instead of `setResourcePack`), failed statuses are
+  logged with a warning, and config warnings report invalid public URLs.
+* Obfuscated pack compatibility is covered by an additional `ZipFileSystem` read test; Minecraft's
+  `FilePackResources` reads packs through `java.util.zip.ZipFile`.
+
 ## 2.1.1
 
 * **Fixed resource-pack mod detection when the cache fingerprint is enabled.** The cache probe was

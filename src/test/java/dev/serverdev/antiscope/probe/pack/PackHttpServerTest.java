@@ -10,6 +10,7 @@ import java.net.http.HttpResponse;
 import java.util.Arrays;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class PackHttpServerTest {
@@ -43,6 +44,17 @@ class PackHttpServerTest {
                         .GET().build(),
                 HttpResponse.BodyHandlers.discarding());
         assertEquals(404, missing.statusCode());
+    }
+
+    @Test
+    void playerVirtualHostIsUsedInsteadOfLoopbackWildcard() {
+        server = new PackHttpServer("0.0.0.0", 0, "");
+        byte[] pack = PackBuilder.build(java.util.List.of(), true);
+
+        String url = server.serve(pack, "play.example.com");
+        assertTrue(url.startsWith("http://play.example.com:" + server.boundPort() + "/ah/"));
+        assertThrows(IllegalStateException.class, () -> server.serve(pack, "127.0.0.1"));
+        assertThrows(IllegalStateException.class, () -> server.serve(pack, "localhost"));
     }
 
     @Test

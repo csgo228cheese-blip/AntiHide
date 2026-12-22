@@ -14,6 +14,8 @@ class ConfigLoaderTest {
         AntiScopeConfig config = ConfigLoader.load(new YamlConfiguration());
 
         assertTrue(config.enabled());
+        assertTrue(config.probes().sign().enabled());
+        assertTrue(config.probes().sign().onJoin());
         assertEquals(3, config.probes().sign().keysPerSign());
         assertEquals(40, config.probes().sign().timeoutTicks());
         assertEquals("key.forward", config.probes().sign().controlKey());
@@ -86,6 +88,29 @@ class ConfigLoaderTest {
 
         yaml.set("probes.pack.mode", "JOIN");
         assertEquals(PackMode.JOIN, ConfigLoader.load(yaml).probes().pack().mode());
+    }
+
+    @Test
+    void signOnJoinIsIndependentFromGlobalSignSwitch() {
+        YamlConfiguration yaml = new YamlConfiguration();
+        yaml.set("probes.sign.enabled", true);
+        yaml.set("probes.sign.on-join", false);
+
+        AntiScopeConfig config = ConfigLoader.load(yaml);
+
+        assertTrue(config.probes().sign().enabled());
+        assertFalse(config.probes().sign().onJoin());
+    }
+
+    @Test
+    void invalidPublicUrlIsIgnoredAndReported() {
+        YamlConfiguration yaml = new YamlConfiguration();
+        yaml.set("probes.pack.mode", "JOIN");
+        yaml.set("probes.pack.port", 20760);
+        yaml.set("probes.pack.public-url", "ftp://bad.example");
+        AntiScopeConfig invalid = ConfigLoader.load(yaml);
+        assertTrue(invalid.probes().pack().publicUrl().isEmpty());
+        assertTrue(invalid.warnings().stream().anyMatch(w -> w.contains("not an http(s) URL")));
     }
 
     @Test

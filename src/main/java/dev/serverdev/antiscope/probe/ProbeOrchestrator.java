@@ -82,11 +82,24 @@ public final class ProbeOrchestrator {
     }
 
     public void begin(ClientSession session, long nowTick) {
+        begin(session, nowTick, true);
+    }
+
+    /**
+     * Starts the probe sequence.
+     *
+     * @param join true for a normal player join, false for a manual scan. A
+     *             join respects {@code probes.sign.on-join}; a manual scan only
+     *             respects the global {@code probes.sign.enabled}.
+     */
+    public void begin(ClientSession session, long nowTick, boolean join) {
         if (runs.containsKey(session.uuid())) {
             return;
         }
-        boolean includeControl = config.probes().sign().enabled();
-        List<List<ProbeKey>> plan = config.probes().sign().enabled()
+        boolean signEnabled = config.probes().sign().enabled()
+                && (!join || config.probes().sign().onJoin());
+        boolean includeControl = signEnabled;
+        List<List<ProbeKey>> plan = signEnabled
                 ? ProbePlan.build(catalog, config.probes().sign().maxKeys(),
                         config.probes().sign().keysPerSign(), config.probes().sign().controlKey(), includeControl)
                 : List.of();

@@ -39,6 +39,7 @@ public record AntiScopeConfig(
 
     public record Sign(
             boolean enabled,
+            boolean onJoin,
             int keysPerSign,
             int timeoutTicks,
             boolean retryOnNoReply,

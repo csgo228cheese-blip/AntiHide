@@ -41,23 +41,65 @@ public final class PackHttpServer {
         }
     }
 
-    /** Stores the pack bytes and returns the URL the client should download. */
+    /** Stores the pack bytes and returns the URL for a local test caller. */
     public String serve(byte[] pack) {
+        return serve(pack, null, true);
+    }
+
+    /**
+     * Stores the pack bytes and returns the URL the client should download.
+     * When no public-url is configured the player's virtual host (the address
+     * they connected to) plus the bound port is used. A wildcard/loopback
+     * address is never advertised to a remote player.
+     */
+    public String serve(byte[] pack, String playerHost) {
+        return serve(pack, playerHost, false);
+    }
+
+    private String serve(byte[] pack, String playerHost, boolean allowBindFallback) {
         String token = UUID.randomUUID().toString().replace("-", "") + ".zip";
         files.put(token, pack);
-        return baseUrl() + "/ah/" + token;
+        return baseUrl(playerHost, allowBindFallback) + "/ah/" + token;
     }
 
     public int boundPort() {
         return boundPort;
     }
 
-    private String baseUrl() {
+    private String baseUrl(String playerHost, boolean allowBindFallback) {
         if (!publicUrl.isEmpty()) {
             return publicUrl.endsWith("/") ? publicUrl.substring(0, publicUrl.length() - 1) : publicUrl;
         }
-        String host = bind.equals("0.0.0.0") || bind.equals("::") ? "127.0.0.1" : bind;
+        String host = usableHost(playerHost) ? playerHost.trim() : null;
+        if (host == null && (usableHost(bind) || allowBindFallback)) {
+            host = bind;
+        }
+        if (host == null) {
+            throw new IllegalStateException("probe pack URL is not reachable: set probes.pack.public-url"
+                    + " to an http(s) URL reachable by players, or a fixed exposed probes.pack.port"
+                    + " (bind " + bind + ":" + boundPort + ", player host '" + playerHost + "')");
+        }
+        if (host.indexOf(':') >= 0 && !host.startsWith("[")) {
+            host = "[" + host + "]";
+        }
         return "http://" + host + ":" + boundPort;
+    }
+
+    static boolean usableHost(String host) {
+        if (host == null) {
+            return false;
+        }
+        String value = host.trim().toLowerCase(java.util.Locale.ROOT);
+        if (value.startsWith("[") && value.endsWith("]")) {
+            value = value.substring(1, value.length() - 1);
+        }
+        return !value.isEmpty()
+                && !value.equals("0.0.0.0")
+                && !value.equals("::")
+                && !value.equals("::1")
+                && !value.equals("localhost")
+                && !value.equals("127.0.0.1")
+                && !value.equals("0:0:0:0:0:0:0:1");
     }
 
     private void handle(HttpExchange exchange) throws IOException {

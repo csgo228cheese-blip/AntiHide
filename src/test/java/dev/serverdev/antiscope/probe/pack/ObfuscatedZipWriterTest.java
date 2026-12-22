@@ -61,6 +61,18 @@ class ObfuscatedZipWriterTest {
     }
 
     @Test
+    void zipFileSystemReadsEveryEntry(@TempDir Path dir) throws Exception {
+        byte[] archive = PackBuilder.build(List.of(), true, dev.serverdev.antiscope.config.PackProtection.OBFUSCATED);
+        Path file = dir.resolve("pack.zip");
+        Files.write(file, archive);
+        try (java.nio.file.FileSystem fs = java.nio.file.FileSystems.newFileSystem(file,
+                java.util.Map.of())) {
+            assertTrue(Files.readAllBytes(fs.getPath("pack.mcmeta")).length > 0);
+            assertTrue(Files.readAllBytes(fs.getPath("assets/minecraft/lang/en_us.json")).length > 0);
+        }
+    }
+
+    @Test
     void bytesAreDeterministicForTheSameSeed() {
         byte[] first = ObfuscatedZipWriter.write(List.of(
                 new ObfuscatedZipWriter.Entry("a.txt", "hello".getBytes(StandardCharsets.UTF_8))), 99L);

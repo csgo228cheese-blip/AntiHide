@@ -146,7 +146,8 @@ public final class AntiScopePlugin extends JavaPlugin implements Listener {
         getServer().getServicesManager().register(AntiScopeApi.class, api, this, ServicePriority.Normal);
         getServer().getScheduler().runTaskTimer(this, this::onServerTick, 1L, 1L);
         getLogger().info("AntiScope " + getPluginMeta().getVersion() + " enabled: " + keys.enabledCount()
-                + " keys, sign probe " + (config().probes().sign().enabled() ? "on" : "off")
+                + " keys, sign probe " + (config().probes().sign().enabled()
+                        ? (config().probes().sign().onJoin() ? "on" : "manual-only") : "off")
                 + ", pack " + config().probes().pack().mode()
                 + ", anvil " + (config().probes().anvil().enabled() ? "on" : "off")
                 + ", mods policy " + (modPolicy.whitelistEnabled() ? "whitelist" : "blacklist only")
@@ -310,17 +311,18 @@ public final class AntiScopePlugin extends JavaPlugin implements Listener {
         if (!force && !eligible(player)) {
             return;
         }
+        boolean join = !force;
         boolean pushPack = config().probes().pack().mode() == PackMode.JOIN
                 || (force && config().probes().pack().mode() == PackMode.MANUAL);
         if (pushPack) {
             ClientSession target = session;
             boolean pushed = packShim.push(player, target, keys.enabled(), currentTick(),
-                    state -> orchestrator.begin(target, currentTick()));
+                    state -> orchestrator.begin(target, currentTick(), join));
             if (pushed) {
                 return;
             }
         }
-        orchestrator.begin(session, currentTick());
+        orchestrator.begin(session, currentTick(), join);
     }
 
     private boolean eligible(Player player) {

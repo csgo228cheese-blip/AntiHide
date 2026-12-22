@@ -54,9 +54,14 @@ class ProbeOrchestratorTest {
     }
 
     private static AntiScopeConfig config(int maxConcurrent, boolean anvil, boolean retry, int maxKeys) {
+        return config(maxConcurrent, anvil, retry, maxKeys, true);
+    }
+
+    private static AntiScopeConfig config(int maxConcurrent, boolean anvil, boolean retry, int maxKeys,
+                                          boolean signOnJoin) {
         AntiScopeConfig base = ConfigLoader.defaults();
-        AntiScopeConfig.Sign sign = new AntiScopeConfig.Sign(true, 3, 40, retry, base.probes().sign().wrap(),
-                "key.forward", maxKeys, -3);
+        AntiScopeConfig.Sign sign = new AntiScopeConfig.Sign(true, signOnJoin, 3, 40, retry,
+                base.probes().sign().wrap(), "key.forward", maxKeys, -3);
         AntiScopeConfig.Anvil anvilConfig = new AntiScopeConfig.Anvil(anvil, true, 40, 3);
         AntiScopeConfig.Evaluation evaluation = new AntiScopeConfig.Evaluation(40, 2, maxConcurrent, 16.0,
                 true, List.of("CREATIVE", "SPECTATOR"), 2);
@@ -106,6 +111,23 @@ class ProbeOrchestratorTest {
         orchestrator.onTick(4);
         assertEquals(1, results.size());
         assertEquals(ClientClass.CLEAN, results.get(0).clientClass());
+    }
+
+    @Test
+    void joinCanSkipSignWhileManualScanStillProbes() {
+        FakeTransport transport = new FakeTransport();
+        List<Classification> results = new ArrayList<>();
+        ProbeOrchestrator orchestrator = new ProbeOrchestrator(config(8, false, false, 6, false),
+                KeyCatalog.builtIn(), transport, (s, c) -> results.add(c));
+        ClientSession joinSession = new ClientSession(UUID.randomUUID(), "Join", 0);
+
+        orchestrator.begin(joinSession, 0, true);
+        assertEquals(0, transport.batches.size(), "join must not send a sign batch");
+        assertEquals(1, results.size(), "join still classifies without the sign probe");
+
+        ClientSession manualSession = new ClientSession(UUID.randomUUID(), "Manual", 0);
+        orchestrator.begin(manualSession, 0, false);
+        assertEquals(1, transport.batches.size(), "manual scan still uses the sign probe");
     }
 
     @Test

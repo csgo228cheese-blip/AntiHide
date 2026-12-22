@@ -41,6 +41,10 @@ probes:
   # translation/keybind text the client sends back. Invisible to the player.
   sign:
     enabled: true
+    # Run the virtual-sign key probe during a normal player join.
+    # false skips sign batches (and the virtual sign editor/table) on join while
+    # still allowing the pack check and /antiscope scan to probe normally.
+    on-join: true
     # Keys per sign. The fourth line is always the control line (a vanilla
     # keybind) or a nonce, so 3 is the maximum useful value.
     keys-per-sign: 3
@@ -85,9 +89,13 @@ probes:
     mode: "OFF"
     # Required packs are applied without a confirmation screen.
     required: true
-    # The pack is served by AntiScope itself. 0.0.0.0 works for players on the
-    # same machine or when the port is reachable; set public-url when the
-    # server is behind NAT or a proxy (https://cdn.example.com/packs).
+    # The pack is served by AntiScope itself. 0.0.0.0 works only when the fixed
+    # port is exposed to players; set public-url when the server is behind NAT,
+    # a port-forwarding panel or a reverse proxy (https://cdn.example.com/packs).
+    # server.properties resource-pack is NOT required: AntiScope pushes its own
+    # pack packet. If public-url is empty, AntiScope uses the hostname each
+    # player connected to plus the bound port, which requires a fixed exposed
+    # port; port 0 is a random local port and will not work behind NAT.
     bind: 0.0.0.0
     port: 0
     public-url: ""

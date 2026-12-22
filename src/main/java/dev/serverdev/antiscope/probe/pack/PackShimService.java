@@ -54,20 +54,30 @@ public final class PackShimService implements Listener {
         if (!enabledAndUsable()) {
             return false;
         }
+        String url;
         try {
             ensurePack(keys);
+            String playerHost = null;
+            java.net.InetSocketAddress virtualHost = player.getVirtualHost();
+            if (virtualHost != null) {
+                playerHost = virtualHost.getHostString();
+            }
+            url = http.serve(packBytes, playerHost);
         } catch (RuntimeException error) {
             plugin.getLogger().warning("Pack shim could not start: " + error.getMessage());
             return false;
         }
         UUID packId = UUID.randomUUID();
-        String url = http.serve(packBytes);
         pending.put(player.getUniqueId(), new Pending(packId, player.getUniqueId(),
                 nowTick + config.probes().pack().waitTimeoutTicks(), onResult));
         session.setPackState(PackState.WAITING);
-        player.setResourcePack(packId, url, HexFormat.of().parseHex(sha1), (net.kyori.adventure.text.Component) null,
+        // addResourcePack keeps a server resource-pack slot (if any) intact;
+        // setResourcePack would replace it.
+        player.addResourcePack(packId, url, HexFormat.of().parseHex(sha1), (String) null,
                 config.probes().pack().required());
-
+        if (config.debug().logProbePayloads()) {
+            plugin.getLogger().info("Probe pack pushed to " + player.getName() + ": " + url);
+        }
         return true;
     }
 
@@ -79,7 +89,15 @@ public final class PackShimService implements Listener {
             http = new PackHttpServer(config.probes().pack().bind(), config.probes().pack().port(),
                     config.probes().pack().publicUrl());
             plugin.getLogger().info("Probe pack ready: " + packBytes.length + " bytes, sha1 " + sha1
-                    + ", served on port " + http.boundPort());
+                    + ", bound on " + config.probes().pack().bind() + ":" + http.boundPort()
+                    + (config.probes().pack().publicUrl().isEmpty()
+                            ? " (URL uses the player's server hostname)" : " (public-url "
+                            + config.probes().pack().publicUrl() + ")"));
+            if (config.probes().pack().publicUrl().isEmpty() && config.probes().pack().port() == 0) {
+                plugin.getLogger().warning("Probe pack uses a random local port because"
+                        + " probes.pack.public-url is empty and probes.pack.port is 0; set public-url or"
+                        + " a fixed port exposed to players (server.properties resource-pack is not used)");
+            }
         }
     }
 
@@ -107,6 +125,11 @@ public final class PackShimService implements Listener {
         PackState next = PackShimState.next(session.packState(), status);
 
         session.setPackState(next);
+        if (next == PackState.BYPASSED || next == PackState.FAILED) {
+            plugin.getLogger().warning("Probe pack " + status + " for " + event.getPlayer().getName()
+                    + " (pack " + current.packId() + "); check probes.pack.public-url / port"
+                    + " reachability and probes.pack.protection");
+        }
         if (next != PackState.WAITING) {
             pending.remove(uuid, current);
             plugin.getServer().getScheduler().runTask(plugin, () -> {

@@ -107,3 +107,22 @@ enabled with 4 packs, client: Fabric API + Simple Voice Chat + Wurst):
 | Cache probe order | `cache fingerprint: probe start` only after the last sign reply; `mask=3`, device `3` recorded |
 | Client resource stack | shim and cache packs coexist: `server/00000000/9c80f1bb...` with `server/00000001/00000000-...a0` / `...a1` |
 | Unit tests | 156 tests green (`CacheFingerprintServiceTest.cachePacksAreAddedWithoutReplacingTheShimPack`) |
+
+## 2.1.3 live validation on Paper 26.3 (Minecraft 26.3)
+
+Server: local `officialserver` on Paper 26.3 build 277 (Java 25), AntiScope 2.1.3, PacketEvents
+2.15.1. Client: isolated real Minecraft 26.3 Fabric client (`26.3` instance, Fabric API 0.170.0,
+Meteor Client 26.3-60, Sodium, Xaero, Baritone, Iris, etc.), launched directly with the user's
+PolyMC libraries; no client-side test mod was added.
+
+| Check | Result |
+|---|---|
+| Static pack URL (`https://github.com/csgo228cheese-blip/AntiScope/releases/download/v2.1.3/antiscope-probe-pack.zip`, default `OBFUSCATED`) | Client `DownloadQueue` downloads the asset, reloads resources, profile `pack: LOADED` |
+| Sign probe on fresh 26.3 join | All batches answered; Meteor Client keys return `PACK_LABEL`; profile `CONFIRMED_CHEAT`, `mods: [meteor-client, xaero-minimap]` |
+| Slow-client retry | Server log shows `sign probe resent ...` with the same nonce after the first 120-tick timeout |
+| Previous 40-tick timeout reproduction | Queued replies arrived together ~9 s after the first batch; old batches became `unmatched UpdateSign`, producing `SUSPICIOUS` and losing Meteor keys |
+| Pack prompt note | A fresh client profile shows the vanilla server-pack prompt first; the 300-tick wait gives the player time to accept before sign probes start |
+
+Production cause of the missing checks: `probes.pack.mode: "OFF"`, `probes.sign.on-join: false`,
+no reachable pack URL (only game port exposed) and the old 40-tick sign timeout. Production
+AntiScope 2.1.3/config uploaded with static pack URL; restart required.

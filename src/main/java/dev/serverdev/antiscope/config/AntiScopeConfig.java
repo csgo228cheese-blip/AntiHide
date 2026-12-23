@@ -17,6 +17,7 @@ public record AntiScopeConfig(
         Integrations integrations,
         Alerts alerts,
         Debug debug,
+        Defender defender,
         List<String> warnings) {
 
     public AntiScopeConfig {
@@ -53,7 +54,8 @@ public record AntiScopeConfig(
     }
 
     public record Pack(PackMode mode, boolean required, String bind, int port, String publicUrl,
-                       int waitTimeoutTicks, boolean keepAfterProbe, boolean silent, PackProtection protection) {
+                       String serverId, int waitTimeoutTicks, boolean keepAfterProbe, boolean silent,
+                       PackProtection protection) {
     }
 
     public record Localhost(boolean enabled, int port, int timeoutTicks) {
@@ -97,6 +99,10 @@ public record AntiScopeConfig(
     }
 
     public record Debug(boolean logProbePayloads, boolean dumpProfiles) {
+    }
+
+    public record Defender(DefenderMode mode, String banDuration, String reason,
+                           boolean noReply, boolean packBypass) {
     }
 
     /** Serialises a loaded pack list from YAML maps; exposed for the config loader only. */

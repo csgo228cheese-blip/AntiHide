@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.UUID;
 
 /**
  * Loads {@link AntiScopeConfig} from YAML, applies safe defaults and clamps every numeric value to
@@ -96,12 +97,22 @@ public final class ConfigLoader {
             warnings.add("probes.pack.public-url '" + publicUrl + "' is not an http(s) URL and was ignored");
             publicUrl = "";
         }
+        String serverId = nonBlank(packSec.getString("server-id", ""), "");
+        if (!serverId.isEmpty()) {
+            try {
+                UUID.fromString(serverId);
+            } catch (RuntimeException error) {
+                warnings.add("probes.pack.server-id '" + serverId + "' is not a UUID and was ignored");
+                serverId = "";
+            }
+        }
         AntiScopeConfig.Pack pack = new AntiScopeConfig.Pack(
                 mode,
                 packSec.getBoolean("required", true),
                 bind,
                 packPort,
                 publicUrl,
+                serverId,
                 clamp(packSec.getInt("wait-timeout-ticks", 300), 20, 2400),
                 packSec.getBoolean("keep-after-probe", true),
                 packSec.getBoolean("silent", true),
@@ -194,9 +205,26 @@ public final class ConfigLoader {
                 debugSec.getBoolean("log-probe-payloads", false),
                 debugSec.getBoolean("dump-profiles", true));
 
+        ConfigurationSection defenderSec = section(yaml, "defender");
+        DefenderMode defenderMode = DefenderMode.KICK;
+        String rawDefenderMode = defenderSec.getString("mode", "KICK");
+        try {
+            defenderMode = DefenderMode.valueOf(rawDefenderMode.trim().toUpperCase(Locale.ROOT));
+        } catch (RuntimeException error) {
+            warnings.add("defender.mode '" + rawDefenderMode + "' is invalid; using KICK");
+        }
+        AntiScopeConfig.Defender defender = new AntiScopeConfig.Defender(
+                defenderMode,
+                nonBlank(defenderSec.getString("ban-duration", ""), ""),
+                nonBlank(defenderSec.getString("reason",
+                                "Remove anti-detection / defender mods to play on this server"),
+                        "Remove anti-detection / defender mods to play on this server"),
+                defenderSec.getBoolean("no-reply", true),
+                defenderSec.getBoolean("pack-bypass", true));
+
         return new AntiScopeConfig(enabled, evaluation,
                 new AntiScopeConfig.Probes(sign, anvil, pack, localhost, knownPacks, brand, stealth),
-                fingerprint, scoring, integrations, alerts, debug, warnings);
+                fingerprint, scoring, integrations, alerts, debug, defender, warnings);
     }
 
     private static ConfigurationSection section(FileConfiguration yaml, String path) {

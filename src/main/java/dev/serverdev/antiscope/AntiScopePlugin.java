@@ -100,6 +100,7 @@ public final class AntiScopePlugin extends JavaPlugin implements Listener {
     private PacketListenerCommon signToken;
     private PacketListenerCommon passiveToken;
     private PacketListenerCommon anvilToken;
+    private PacketListenerCommon packToken;
     private volatile ModPolicy modPolicy = ModPolicy.empty();
     private DeviceStore deviceStore;
     private PlayerStatsStore stats;
@@ -185,6 +186,7 @@ public final class AntiScopePlugin extends JavaPlugin implements Listener {
 
         signToken = PacketEvents.getAPI().getEventManager().registerListener(signListener, PacketListenerPriority.NORMAL);
         passiveToken = PacketEvents.getAPI().getEventManager().registerListener(passiveListener, PacketListenerPriority.NORMAL);
+        packToken = PacketEvents.getAPI().getEventManager().registerListener(packShim, PacketListenerPriority.NORMAL);
         getServer().getPluginManager().registerEvents(packShim, this);
         anvilToken = PacketEvents.getAPI().getEventManager().registerListener(anvil, PacketListenerPriority.NORMAL);
         return true;
@@ -196,6 +198,7 @@ public final class AntiScopePlugin extends JavaPlugin implements Listener {
         unregister(signToken);
         unregister(passiveToken);
         unregister(anvilToken);
+        unregister(packToken);
         if (packShim != null) {
             packShim.stop();
         }
@@ -252,9 +255,18 @@ public final class AntiScopePlugin extends JavaPlugin implements Listener {
             stats.recordJoin(player.getUniqueId(), player.getName(), ip, System.currentTimeMillis());
         }
         if (!config().enabled() || !eligible(player)) {
+            if (config().debug().logProbePayloads()) {
+                getLogger().info("Join probe skipped for " + player.getName() + ": enabled=" + config().enabled()
+                        + " bypass=" + player.hasPermission("antiscope.bypass")
+                        + " bedrock=" + (config().evaluation().skipBedrock() && bedrock.isBedrock(player))
+                        + " gamemode=" + player.getGameMode() + " tps=" + Bukkit.getTPS()[0]);
+            }
             return;
         }
         long delay = config().evaluation().joinDelayTicks();
+        if (config().debug().logProbePayloads()) {
+            getLogger().info("Join probe scheduled for " + player.getName() + " in " + Math.max(1L, delay) + " ticks");
+        }
         getServer().getScheduler().runTaskLater(this, () -> {
             if (player.isOnline()) {
                 begin(player, false);
@@ -312,6 +324,19 @@ public final class AntiScopePlugin extends JavaPlugin implements Listener {
             return;
         }
         boolean join = !force;
+        if (config().debug().logProbePayloads()) {
+            getLogger().info("begin probe for " + player.getName() + " (join=" + join + ", force=" + force
+                    + ", packMode=" + config().probes().pack().mode() + ", packState=" + session.packState() + ")");
+        }
+        if (config().probes().pack().mode() == PackMode.SERVER && join) {
+            ClientSession target = session;
+            packShim.awaitServerPack(player, target, currentTick(), state -> {
+                if (player.isOnline()) {
+                    orchestrator.begin(target, currentTick(), true);
+                }
+            });
+            return;
+        }
         boolean pushPack = config().probes().pack().mode() == PackMode.JOIN
                 || (force && config().probes().pack().mode() == PackMode.MANUAL);
         if (pushPack) {
@@ -374,9 +399,29 @@ public final class AntiScopePlugin extends JavaPlugin implements Listener {
                 alert(session.name(), classification);
             }
         }
-        ModPolicy.Decision policyDecision = modPolicy.evaluate(classification.mods());
         boolean policyPunished = false;
-        if (policyDecision.hasViolation()) {
+        dev.serverdev.antiscope.eval.DefenderPolicy.Decision defenderDecision =
+                dev.serverdev.antiscope.eval.DefenderPolicy.decide(config().defender(), classification);
+        if (defenderDecision.triggered()) {
+            getLogger().info("Defender signal for " + session.name() + " (" + defenderDecision.trigger()
+                    + "): " + defenderDecision.mode());
+            switch (defenderDecision.mode()) {
+                case KICK -> {
+                    Player online = Bukkit.getPlayer(session.uuid());
+                    if (online != null) {
+                        online.kick(Component.text("[AntiScope] " + defenderDecision.reason()));
+                    }
+                    policyPunished = true;
+                }
+                case BAN -> policyPunished = banPlayer(session.name(), defenderDecision.banDuration(),
+                        "[AntiScope] " + defenderDecision.reason());
+                default -> {
+                    // ALERT/OFF: the normal classification alert already ran.
+                }
+            }
+        }
+        ModPolicy.Decision policyDecision = modPolicy.evaluate(classification.mods());
+        if (!policyPunished && policyDecision.hasViolation()) {
             ModPolicy.Violation worst = policyDecision.highestViolation();
             if (worst != null) {
                 switch (worst.action()) {
@@ -581,12 +626,15 @@ public final class AntiScopePlugin extends JavaPlugin implements Listener {
         orchestrator = new ProbeOrchestrator(config(), keys, new Transport(), this::onClassified,
                 this::modPolicy);
         alertPolicy = new AlertPolicy(config().scoring());
+        unregister(packToken);
+        packToken = null;
         if (packShim != null) {
             org.bukkit.event.HandlerList.unregisterAll(packShim);
             packShim.stop();
         }
         packShim = new PackShimService(this, sessions, config());
         getServer().getPluginManager().registerEvents(packShim, this);
+        packToken = PacketEvents.getAPI().getEventManager().registerListener(packShim, PacketListenerPriority.NORMAL);
         if (cacheFingerprint != null) {
             org.bukkit.event.HandlerList.unregisterAll(cacheFingerprint);
             cacheFingerprint.clear();

@@ -217,6 +217,60 @@ class ClientClassifierTest {
     }
 
     @Test
+    void loadedPackWithoutShimRepliesIsDefenderEvasion() {
+        SessionSnapshot snapshot = snapshot(obs(
+                new KeyObservation(METEOR_2, SignalKind.FALLBACK, "abc123", 10),
+                new KeyObservation(SODIUM, SignalKind.FALLBACK, "abc124", 10),
+                new KeyObservation(CONTROL, SignalKind.PACK_LABEL, "W", 10)),
+                "fabric", Set.of("fabric:registry"), List.of(), PackState.LOADED);
+
+        Classification result = ClientClassifier.classify(snapshot, KeyCatalog.builtIn());
+
+        assertEquals(ClientClass.EVASION, result.clientClass());
+        assertTrue(result.evidence().stream().anyMatch(e -> e.kind().equals("defender")
+                && e.detail().equals("pack-spoofed")));
+        assertTrue(result.evidence().stream().noneMatch(e -> e.detail().equals("sign-blocked")));
+    }
+
+    @Test
+    void loadedPackWithShimReplyIsNotSpoofed() {
+        SessionSnapshot snapshot = snapshot(obs(
+                new KeyObservation(METEOR_2, SignalKind.PACK_SHIM, "AH_METEOR", 10),
+                new KeyObservation(SODIUM, SignalKind.PACK_LABEL, "Low", 10),
+                new KeyObservation(CONTROL, SignalKind.PACK_LABEL, "W", 10)),
+                "fabric", Set.of("fabric:registry"), List.of(), PackState.LOADED);
+
+        Classification result = ClientClassifier.classify(snapshot, KeyCatalog.builtIn());
+
+        assertTrue(result.evidence().stream().noneMatch(e -> e.kind().equals("defender")));
+        assertTrue(result.clientClass() != ClientClass.EVASION);
+    }
+
+    @Test
+    void loadedPackWithNoValidSignReplyIsSignBlocked() {
+        SessionSnapshot snapshot = snapshot(obs(
+                new KeyObservation(METEOR_2, SignalKind.NO_REPLY, "", 10),
+                new KeyObservation(SODIUM, SignalKind.NO_REPLY, "", 10)),
+                "fabric", Set.of("fabric:registry"), List.of(), PackState.LOADED);
+
+        Classification result = ClientClassifier.classify(snapshot, KeyCatalog.builtIn());
+
+        assertEquals(ClientClass.EVASION, result.clientClass());
+        assertTrue(result.evidence().stream().anyMatch(e -> e.kind().equals("defender")
+                && e.detail().equals("sign-blocked")));
+        assertTrue(result.evidence().stream().noneMatch(e -> e.detail().equals("pack-spoofed")));
+    }
+
+    @Test
+    void noReplyWithoutLoadedPackStaysSuspicious() {
+        SessionSnapshot snapshot = snapshot(obs(
+                new KeyObservation(METEOR_2, SignalKind.NO_REPLY, "", 10)),
+                "fabric", Set.of(), List.of(), PackState.NOT_USED);
+
+        assertEquals(ClientClass.SUSPICIOUS, ClientClassifier.classify(snapshot, KeyCatalog.builtIn()).clientClass());
+    }
+
+    @Test
     void controlKeyModIsIgnored() {
         SessionSnapshot snapshot = snapshot(obs(
                 new KeyObservation(CONTROL, SignalKind.RESOLVED, "W", 10)),

@@ -22,6 +22,11 @@ class ConfigLoaderTest {
         assertEquals(PackMode.OFF, config.probes().pack().mode());
         assertEquals(PackProtection.OBFUSCATED, config.probes().pack().protection());
         assertEquals(300, config.probes().pack().waitTimeoutTicks());
+        assertEquals("", config.probes().pack().serverId());
+        assertEquals(DefenderMode.KICK, config.defender().mode());
+        assertTrue(config.defender().noReply());
+        assertTrue(config.defender().packBypass());
+        assertTrue(config.defender().reason().contains("defender"));
         assertFalse(config.probes().anvil().enabled());
         assertFalse(config.probes().localhost().enabled());
         assertFalse(config.fingerprint().cache().enabled());
@@ -112,6 +117,43 @@ class ConfigLoaderTest {
         AntiScopeConfig invalid = ConfigLoader.load(yaml);
         assertTrue(invalid.probes().pack().publicUrl().isEmpty());
         assertTrue(invalid.warnings().stream().anyMatch(w -> w.contains("not an http(s) URL")));
+    }
+
+    @Test
+    void serverPackModeAndDefenderSectionAreParsed() {
+        YamlConfiguration yaml = new YamlConfiguration();
+        yaml.set("probes.pack.mode", "SERVER");
+        yaml.set("probes.pack.server-id", "6f2c1d3a-4b5e-4c7d-9e8f-0a1b2c3d4e5f");
+        yaml.set("defender.mode", "BAN");
+        yaml.set("defender.ban-duration", "30d");
+        yaml.set("defender.reason", "Remove defender mods");
+        yaml.set("defender.no-reply", false);
+        yaml.set("defender.pack-bypass", false);
+
+        AntiScopeConfig config = ConfigLoader.load(yaml);
+
+        assertEquals(PackMode.SERVER, config.probes().pack().mode());
+        assertEquals("6f2c1d3a-4b5e-4c7d-9e8f-0a1b2c3d4e5f", config.probes().pack().serverId());
+        assertEquals(DefenderMode.BAN, config.defender().mode());
+        assertEquals("30d", config.defender().banDuration());
+        assertEquals("Remove defender mods", config.defender().reason());
+        assertFalse(config.defender().noReply());
+        assertFalse(config.defender().packBypass());
+        assertTrue(config.warnings().isEmpty());
+    }
+
+    @Test
+    void invalidServerIdAndDefenderModeWarnAndFallBack() {
+        YamlConfiguration yaml = new YamlConfiguration();
+        yaml.set("probes.pack.server-id", "not-a-uuid");
+        yaml.set("defender.mode", "NOPE");
+
+        AntiScopeConfig config = ConfigLoader.load(yaml);
+
+        assertEquals("", config.probes().pack().serverId());
+        assertEquals(DefenderMode.KICK, config.defender().mode());
+        assertTrue(config.warnings().stream().anyMatch(w -> w.contains("server-id")));
+        assertTrue(config.warnings().stream().anyMatch(w -> w.contains("defender.mode")));
     }
 
     @Test

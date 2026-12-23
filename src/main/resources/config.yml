@@ -84,20 +84,33 @@ probes:
   # The pack is silent: it carries no visuals and hides the toast the client
   # would otherwise show, so the player cannot tell a check happened.
   pack:
-    # OFF | JOIN | MANUAL
-    # OFF    - never send it
-    # JOIN   - push after the join delay (resource reload is visible for a moment)
+    # OFF | JOIN | SERVER | MANUAL
+    # OFF    - never use the shim pack
+    # JOIN   - AntiScope pushes the pack after the join delay
+    # SERVER - server.properties delivers the pack:
+    #            resource-pack=https://.../antiscope-probe-pack.zip
+    #            resource-pack-sha1=869ee64ee14e5c255aada74a7fc7e2d2d99187d7
+    #            resource-pack-id=<uuid> (match server-id below)
+    #            require-resource-pack=true
+    #          AntiScope does not push anything; it tracks PlayerResourcePackStatusEvent
+    #          for the server pack (and still detects spoofed/bypassed loads).
     # MANUAL - only from /antiscope scan
     mode: "OFF"
-    # Required packs are applied without a confirmation screen.
+    # UUID of the server.properties resource-pack-id when mode is SERVER. Empty means
+    # AntiScope takes the first pack status reported for each player as the server pack.
+    server-id: ""
+    # Used for JOIN/MANUAL pushes. A required pack still shows the vanilla Proceed/Disconnect
+    # screen once on a fresh client profile; after acceptance the pack loads automatically.
     required: true
     # The pack is served by AntiScope itself. 0.0.0.0 works only when the fixed
     # port is exposed to players; set public-url when the server is behind NAT,
     # a port-forwarding panel or a reverse proxy (https://cdn.example.com/packs).
-    # server.properties resource-pack is NOT required: AntiScope pushes its own
-    # pack packet. If public-url is empty, AntiScope uses the hostname each
-    # player connected to plus the bound port, which requires a fixed exposed
-    # port; port 0 is a random local port and will not work behind NAT.
+    # In JOIN/MANUAL mode AntiScope pushes its own pack packet and server.properties
+    # resource-pack is not used. If public-url is empty, AntiScope uses the hostname
+    # each player connected to plus the bound port, which requires a fixed exposed
+    # port; port 0 is a random local port and will not work behind NAT. In SERVER
+    # mode these bind/port/public-url settings are ignored and the pack comes from
+    # server.properties.
     # If public-url is a complete http(s) URL ending in .zip (for example a
     # GitHub release asset), AntiScope pushes that static pack and does not
     # start the embedded HTTP server; regenerate/upload the pack when keys.yml
@@ -146,6 +159,27 @@ probes:
   # the visible plaque on failure.
   stealth:
     allow-without-pack: false
+
+# Defender / anti-detection mods (ExploitPreventer, OpSec, sign blockers, pack-bypass modules).
+# With the shim pack loaded, a normal client answers shim translation keys with AH_* values;
+# a client that filters translations (all fallback/raw while claiming the pack is loaded),
+# spoofs a loaded pack without applying it, blocks the sign probe, or bypasses the required
+# pack is treated as a defender. The classifier already reports these as EVASION / SUSPICIOUS;
+# this section decides whether such players may stay online.
+defender:
+  # OFF | ALERT | KICK | BAN
+  # KICK (default): disconnect on every join until the defender mod is removed; once removed
+  #                 the next join is clean and allowed.
+  # BAN: ban account (+ device via Essentials/AntiEvasion) using ban-duration; empty = permanent.
+  mode: KICK
+  # Used only by mode: BAN. Empty means permanent. Examples: "30d", "12h", "10m".
+  ban-duration: ""
+  reason: "Remove anti-detection / defender mods to play on this server"
+  # Count a sign probe that got no valid reply at all (after resend) as a defender signal.
+  # Only applies when the shim pack is LOADED, so plain lag without a pack is not affected.
+  no-reply: true
+  # Count a declined/failed/timed-out pack (when the pack was required) as a defender signal.
+  pack-bypass: true
 
 # Resource-pack cache fingerprint (TrackPack technique). This identifies a
 # device, not a cheat client: it survives account and IP changes and is

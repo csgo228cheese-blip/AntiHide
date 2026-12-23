@@ -36,13 +36,23 @@ Brand and channel rules add evidence without any probe:
 | `SUSPICIOUS` | No reply, blank line, bypassed pack, contradictory brand | yes (`scoring.alert-suspicious`) | no | no |
 | `CONFIRMED_MOD` | A `DISALLOWED` key resolved (freecam, xray, seedcracker, baritone, …) | yes | yes | no |
 | `CONFIRMED_CHEAT` | A `HACK` key resolved **and** at least two independent signals | yes | yes | yes (opt-in) |
-| `EVASION` | Any `RAW_KEY`/`FILTERED_CONTROL` observation | yes | no | no |
+| `EVASION` | Any `RAW_KEY`/`FILTERED_CONTROL` observation; or pack `LOADED` with translation replies but no `PACK_SHIM` (`defender:pack-spoofed`); or pack `LOADED` with no valid sign reply (`defender:sign-blocked`) | yes | no | via `defender.mode` (`KICK`/`BAN`) |
 
 Independent signals are: distinct resolved key ids, a brand anomaly, a mod known-pack entry, and a
 mod channel registered by the same namespace as a resolved mod.
 
 EVASION outranks CONFIRMED_*, but the resolved mods stay in the evidence. A filter is a privacy
-tool, not proof of cheating: it is never forwarded or punished.
+tool, not proof of cheating: it is never forwarded to AntiCheat; the separate `defender` policy
+decides whether defender/anti-detection behaviour blocks play (`OFF`, `ALERT`, `KICK`, `BAN`).
+
+Defender evidence:
+
+| Evidence | Trigger |
+|---|---|
+| `filter:<key>=<kind>` | `RAW_KEY` or `FILTERED_CONTROL` from the sign probe |
+| `defender:pack-spoofed` | pack state `LOADED`, at least one translation probe answered, but no `PACK_SHIM` anywhere (pack bypass/fake, ExploitPreventer/OpSec fallback filtering) |
+| `defender:sign-blocked` | pack state `LOADED` and every probe reply was `NO_REPLY`/`BLANK` (sign blocker) |
+| `pack:bypassed` / `pack:failed` | declined/failed/timed-out required pack; enforced when `defender.pack-bypass: true` |
 
 ## Evidence weights
 

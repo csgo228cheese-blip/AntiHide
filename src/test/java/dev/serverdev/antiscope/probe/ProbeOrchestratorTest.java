@@ -77,7 +77,7 @@ class ProbeOrchestratorTest {
                 base.probes().localhost(), base.probes().knownPacks(), base.probes().brand(),
                 base.probes().stealth());
         return new AntiScopeConfig(true, evaluation, probes, base.fingerprint(), base.scoring(),
-                base.integrations(), base.alerts(), base.debug(), List.of());
+                base.integrations(), base.alerts(), base.debug(), base.defender(), List.of());
     }
 
     private static SignBatch replyBatch(List<ProbeKey> keys, String nonce) {

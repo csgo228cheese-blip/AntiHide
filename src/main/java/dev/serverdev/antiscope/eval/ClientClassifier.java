@@ -1,6 +1,7 @@
 package dev.serverdev.antiscope.eval;
 
 import dev.serverdev.antiscope.keys.KeyCatalog;
+import dev.serverdev.antiscope.keys.KeyType;
 import dev.serverdev.antiscope.keys.ModCategory;
 import dev.serverdev.antiscope.policy.ModPolicy;
 import dev.serverdev.antiscope.keys.ProbeKey;
@@ -47,12 +48,23 @@ public final class ClientClassifier {
         boolean anyValidReply = false;
         boolean hasNoReply = false;
         boolean hasBlank = false;
+        int translationReplies = 0;
+        int packShimCount = 0;
         for (KeyObservation observation : snapshot.observations().values()) {
             ProbeKey key = observation.key();
             if (key == null) {
                 continue;
             }
             SignalKind kind = observation.kind();
+            boolean translationProbe = key.type() == KeyType.TRANSLATE && !CONTROL_MOD.equals(key.mod());
+            if (translationProbe) {
+                if (kind == SignalKind.PACK_SHIM) {
+                    packShimCount++;
+                }
+                if (kind != SignalKind.NO_REPLY && kind != SignalKind.BLANK) {
+                    translationReplies++;
+                }
+            }
             if (kind.isEvasion()) {
                 evasion = true;
                 anyValidReply = true;
@@ -98,6 +110,24 @@ public final class ClientClassifier {
             }
         }
 
+        boolean packLoaded = snapshot.pack() == PackState.LOADED;
+        // With the shim pack actually applied, every translation probe of an absent mod must
+        // answer with its AH_* shim value. No shim at all while the client claims LOADED means
+        // the pack was spoofed/bypassed or translations were filtered (ExploitPreventer & co.).
+        boolean packSpoofed = packLoaded && translationReplies > 0 && packShimCount == 0;
+        // A loaded pack plus no valid sign reply at all (only NO_REPLY/BLANK) means the sign probe
+        // surface was blocked (SignShield/OpSec/Autism-Defender style).
+        boolean signBlocked = packLoaded && !snapshot.observations().isEmpty() && !anyValidReply;
+        if (packSpoofed) {
+            evidence.add(new Evidence("defender", "pack-spoofed", 5));
+            score += 5;
+        }
+        if (signBlocked) {
+            evidence.add(new Evidence("defender", "sign-blocked", 5));
+            score += 5;
+        }
+        boolean defenderEvasion = evasion || packSpoofed || signBlocked;
+
         boolean brandAnomaly = brandAnomaly(snapshot);
         if (brandAnomaly) {
             evidence.add(new Evidence("brand", snapshot.brand(), 2));
@@ -127,7 +157,7 @@ public final class ClientClassifier {
                 + (channelSupport ? 1 : 0);
 
         ClientClass clientClass;
-        if (evasion) {
+        if (defenderEvasion) {
             clientClass = ClientClass.EVASION;
         } else if (hackResolved && independentSignals >= 2) {
             clientClass = ClientClass.CONFIRMED_CHEAT;

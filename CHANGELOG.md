@@ -1,5 +1,31 @@
 # Changelog
 
+## 2.2.0
+
+* **Server-delivered pack (`probes.pack.mode: SERVER`).** AntiScope no longer has to push the
+  shim pack itself. Point `server.properties` at the static release pack:
+  `resource-pack`, `resource-pack-sha1`, `resource-pack-id`, `require-resource-pack=true`, set
+  `probes.pack.mode: SERVER` and the same UUID in `probes.pack.server-id`. AntiScope reads the
+  client's resource-pack status packets directly via PacketEvents in both the configuration and
+  play phases (Paper does not deliver `PlayerResourcePackStatusEvent` for configuration-phase
+  packs on 26.3), so the pre-join `ACCEPTED -> DOWNLOADED -> SUCCESSFULLY_LOADED` sequence is
+  tracked and the sign probe waits for the pack state before starting.
+* **Pack-bypass / spoof detection.** With the pack reported `LOADED`, a client must answer at
+  least one shim translation key with its `AH_*` value. No shim answer at all (for example
+  ExploitPreventer/OpSec fallback filtering or a faked `SUCCESSFULLY_LOADED` without applying the
+  pack) is classified as `EVASION` with `defender:pack-spoofed`; a loaded pack with no valid sign
+  reply is `defender:sign-blocked`. Declined/failed/timed-out required packs keep the
+  `pack:bypassed`/`failed` evidence.
+* **Defender policy (`defender` section).** `mode: OFF | ALERT | KICK | BAN` (default `KICK`)
+  applies to translation filters, pack spoofing, blocked sign probes and (configurable) bypassed
+  packs. `KICK` disconnects the player on every join until the defender/anti-detection mod is
+  removed; once removed the next join is clean and allowed. `BAN` uses `ban-duration` (empty =
+  permanent) and the existing Essentials/AntiEvasion device-ban path. `no-reply` and
+  `pack-bypass` toggles allow tuning the softer signals.
+* **Docs/tests:** config comments and detection docs updated; tests cover SERVER config parsing,
+  invalid server-id/defender mode fallback, pack spoof / sign-blocked classification and defender
+  policy decisions.
+
 ## 2.1.3
 
 * **26.3 slow-client sign probe fix:** the first timed-out batch is now **re-sent unchanged**

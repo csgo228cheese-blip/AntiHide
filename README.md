@@ -43,7 +43,7 @@ standalone and only shares the PacketEvents runtime:
 mvn clean package
 ```
 
-The plugin is written to `target/AntiScope-2.1.3.jar`.
+The plugin is written to `target/AntiScope-2.2.0.jar`.
 
 ```bash
 mvn test
@@ -56,7 +56,7 @@ orchestrator state machine and the Grim bridge.
 
 ## Install
 
-1. Put `packetevents-spigot-2.15.1.jar` and `AntiScope-2.1.3.jar` in `plugins/`.
+1. Put `packetevents-spigot-2.15.1.jar` and `AntiScope-2.2.0.jar` in `plugins/`.
 2. Restart the server. `plugins/AntiScope/config.yml`, `keys.yml`, `mods.yml` and `messages.yml` are
    created on first start.
 3. Give staff `antiscope.alerts`; the console receives alerts by default.
@@ -121,6 +121,25 @@ See [`docs/DETECTION.md`](docs/DETECTION.md) for the exact rules and
   AntiEvasion when installed, or by the
   configured punishment command otherwise.
 
+### Mandatory pack through `server.properties`
+
+To let Paper deliver the shim pack itself, add to `server.properties`:
+
+```properties
+resource-pack=https://github.com/csgo228cheese-blip/AntiScope/releases/download/v2.1.3/antiscope-probe-pack.zip
+resource-pack-sha1=869ee64ee14e5c255aada74a7fc7e2d2d99187d7
+resource-pack-id=6f2c1d3a-4b5e-4c7d-9e8f-0a1b2c3d4e5f
+require-resource-pack=true
+```
+
+and set `probes.pack.mode: SERVER`, `probes.pack.server-id: 6f2c1d3a-4b5e-4c7d-9e8f-0a1b2c3d4e5f`
+in AntiScope's config. Do not also use `JOIN`/`MANUAL`: there must be exactly one owner of the
+pack. AntiScope tracks the configuration-phase status via PacketEvents (Paper's Bukkit event is
+not fired for those on 26.3), waits for the state before the sign probe, and classifies a
+declined/failed pack, a spoofed `LOADED` status (no `AH_*` shim answers) or blocked sign replies
+as defender signals handled by the `defender` section. `KICK` blocks play until the offending
+mod is removed; the next join without it is allowed.
+
 ### Device ids and AntiEvasion
 
 With the cache fingerprint enabled, AntiScope records a per-device id and exposes it to
@@ -153,7 +172,8 @@ documented in [`docs/GRIM.md`](docs/GRIM.md).
 | `probes.sign.control-key` | `key.forward` | filter control line |
 | `probes.sign.max-keys` | 48 | catalogue keys per join |
 | `probes.anvil.enabled` | false | anvil fallback (visible screen) |
-| `probes.pack.mode` | `OFF` | `OFF`, `JOIN`, `MANUAL` |
+| `probes.pack.mode` | `OFF` | `OFF`, `JOIN`, `SERVER`, `MANUAL`; `SERVER` expects the pack from `server.properties` and does not push it |
+| `probes.pack.server-id` | empty | UUID matching `server.properties` `resource-pack-id` in `SERVER` mode; empty accepts the first pack status per player |
 | `probes.pack.required` | true | push the pack as required |
 | `probes.pack.bind` / `port` | `0.0.0.0` / 0 | embedded HTTP endpoint (0 = ephemeral; use a fixed exposed port behind NAT/panel) |
 | `probes.pack.public-url` | empty | reachable URL prefix (`http(s)://...`), or empty to use the player's server hostname + fixed `port`; a complete URL ending in `.zip` pushes that static pack and skips the embedded HTTP server; `server.properties` `resource-pack` is not required |
@@ -166,6 +186,11 @@ documented in [`docs/GRIM.md`](docs/GRIM.md).
 | `probes.known-packs.enabled` | true | known-pack signal |
 | `probes.brand.enabled` | true | brand + channel signals |
 | `probes.stealth.allow-without-pack` | false | allow localhost/cache probes without the silent pack |
+| `defender.mode` | `KICK` | `OFF`, `ALERT`, `KICK`, `BAN` for defender/anti-detection signals (filters, pack spoof/bypass, blocked sign probes) |
+| `defender.ban-duration` | empty | duration for `defender.mode: BAN` (empty = permanent) |
+| `defender.reason` | see config | kick/ban message shown to the player |
+| `defender.no-reply` | true | count a sign probe with no valid reply (pack loaded) as a defender signal |
+| `defender.pack-bypass` | true | count a declined/failed/timed-out required pack as a defender signal |
 | `fingerprint.cache.enabled` | false | cache fingerprint (device id) |
 | `fingerprint.cache.acknowledge-privacy` | false | required to enable the cache fingerprint |
 | `fingerprint.cache.enroll` | true | enroll a new device by sending real pack URLs once |

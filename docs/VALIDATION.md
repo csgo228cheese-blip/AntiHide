@@ -126,3 +126,20 @@ PolyMC libraries; no client-side test mod was added.
 Production cause of the missing checks: `probes.pack.mode: "OFF"`, `probes.sign.on-join: false`,
 no reachable pack URL (only game port exposed) and the old 40-tick sign timeout. Production
 AntiScope 2.1.3/config uploaded with static pack URL; restart required.
+
+## 2.2.0 server.properties pack mode live validation on Paper 26.3
+
+Server: local `officialserver` on Paper 26.3 build 277 with `server.properties`:
+`resource-pack=<v2.1.3 static asset>`, `resource-pack-sha1=869ee64e...`, `resource-pack-id=6f2c1d3a-4b5e-4c7d-9e8f-0a1b2c3d4e5f`,
+`require-resource-pack=true`; AntiScope 2.2.0 with `probes.pack.mode: SERVER`,
+`probes.pack.server-id` matching. Client: isolated real Minecraft 26.3 Fabric client.
+
+| Check | Result |
+|---|---|
+| Server pack delivery | Client downloads the pack during the configuration phase; status packets arrive before `PlayerJoinEvent` |
+| Status tracking | PacketEvents listener logs `ACCEPTED -> WAITING`, `DOWNLOADED -> WAITING`, `SUCCESSFULLY_LOADED -> LOADED`; pre-join session keeps `packState=LOADED` |
+| Join probe | `begin probe ... packMode=SERVER, packState=LOADED`; sign batches sent; manual scan replies `PACK_SHIM`/`PACK_LABEL`, `CONFIRMED_CHEAT` Meteor Client |
+| Pack spoof / defender | Covered by unit tests (`ClientClassifierTest`, `DefenderPolicyTest`); live defender-mod run not completed because the test client later disconnected with an unrelated `ClientboundSetEntityDataPacket` protocol error |
+
+Production deployed with AntiScope 2.2.0, `probes.pack.mode: SERVER`, matching `server-id`,
+`require-resource-pack=true` and `defender.mode: KICK`; restart required.

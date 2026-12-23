@@ -6,7 +6,7 @@
 
     <groupId>dev.serverdev</groupId>
     <artifactId>antiscope</artifactId>
-    <version>2.3.0</version>
+    <version>2.4.0</version>
     <packaging>jar</packaging>
     <name>AntiScope</name>
     <description>Client mod and translation-filter detection for Paper 1.21.11</description>

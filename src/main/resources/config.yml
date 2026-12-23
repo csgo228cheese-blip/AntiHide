@@ -125,6 +125,13 @@ probes:
     # Keep the pack applied after the probe. false removes it again (a second
     # resource reload).
     keep-after-probe: true
+    # Verify that the client actually requested the pack before reporting
+    # SUCCESSFULLY_LOADED. In JOIN/MANUAL mode every push gets a fresh URL and a
+    # fresh SHA-1; a status that claims the pack loaded without an HTTP request
+    # to the embedded server is evidence `defender:pack-not-downloaded` (a
+    # spoofed pack status, e.g. Meteor ServerSpoof). Static .zip URLs and SERVER
+    # mode have no request accounting and skip this check.
+    verify-download: true
     # Hide the toast and empty the pack-related translations. Leave this on:
     # without it the player sees a plaque appear in the top-right corner.
     silent: true

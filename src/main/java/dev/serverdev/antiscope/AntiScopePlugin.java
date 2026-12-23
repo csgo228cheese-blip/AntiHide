@@ -997,6 +997,7 @@ public final class AntiScopePlugin extends JavaPlugin implements Listener {
         if (snapshot != null) {
             json.append("  \"brand\": \"").append(escape(snapshot.brand())).append("\",\n");
             json.append("  \"pack\": \"").append(snapshot.pack().name()).append("\",\n");
+            json.append("  \"packDownloadMissing\": ").append(snapshot.packDownloadMissing()).append(",\n");
             json.append("  \"channels\": ").append(jsonArray(snapshot.channelList())).append(",\n");
             json.append("  \"knownPacks\": ").append(jsonArray(snapshot.modPacks())).append(",\n");
             json.append("  \"observations\": ");
@@ -1029,7 +1030,28 @@ public final class AntiScopePlugin extends JavaPlugin implements Listener {
     }
 
     private static String escape(String value) {
-        return value == null ? "" : value.replace("\\", "\\\\").replace("\"", "\\\"");
+        if (value == null) {
+            return "";
+        }
+        StringBuilder out = new StringBuilder(value.length() + 8);
+        for (int index = 0; index < value.length(); index++) {
+            char c = value.charAt(index);
+            switch (c) {
+                case '\\' -> out.append("\\\\");
+                case '"' -> out.append("\\\"");
+                case '\n' -> out.append("\\n");
+                case '\r' -> out.append("\\r");
+                case '\t' -> out.append("\\t");
+                default -> {
+                    if (c < 0x20) {
+                        out.append(String.format("\\u%04x", (int) c));
+                    } else {
+                        out.append(c);
+                    }
+                }
+            }
+        }
+        return out.toString();
     }
 
     public AntiScopeConfig config() {

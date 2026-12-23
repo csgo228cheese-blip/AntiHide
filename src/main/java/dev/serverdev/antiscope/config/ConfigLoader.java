@@ -116,7 +116,8 @@ public final class ConfigLoader {
                 clamp(packSec.getInt("wait-timeout-ticks", 300), 20, 2400),
                 packSec.getBoolean("keep-after-probe", true),
                 packSec.getBoolean("silent", true),
-                protection);
+                protection,
+                packSec.getBoolean("verify-download", true));
 
         ConfigurationSection stealthSec = section(probes, "stealth");
         AntiScopeConfig.Stealth stealth = new AntiScopeConfig.Stealth(

@@ -74,4 +74,32 @@ class PackHttpServerTest {
         assertTrue(url.startsWith("https://cdn.example.com/packs/ah/"));
         assertTrue(url.endsWith(".zip"));
     }
+
+    @Test
+    void tracksWhetherTheClientFetchedThePushedPack() throws Exception {
+        server = new PackHttpServer("127.0.0.1", 0, "");
+        byte[] pack = PackBuilder.build(java.util.List.of(), true);
+        PackHttpServer.ServedPack served = server.servePack(pack, "example.com");
+        assertTrue(served.url().startsWith("http://example.com:"));
+        assertTrue(served.token().endsWith(".zip"));
+        assertTrue(!server.wasFetched(served.token()));
+
+        String localUrl = served.url().replace("example.com", "127.0.0.1");
+        HttpClient client = HttpClient.newHttpClient();
+        HttpResponse<byte[]> response = client.send(
+                HttpRequest.newBuilder(URI.create(localUrl)).GET().build(),
+                HttpResponse.BodyHandlers.ofByteArray());
+        assertEquals(200, response.statusCode());
+        assertTrue(server.wasFetched(served.token()));
+
+        server.release(served.token());
+        assertTrue(!server.wasFetched(served.token()));
+        HttpResponse<Void> afterRelease = client.send(
+                HttpRequest.newBuilder(URI.create(localUrl)).GET().build(),
+                HttpResponse.BodyHandlers.discarding());
+        assertEquals(404, afterRelease.statusCode());
+
+        PackHttpServer.ServedPack unfetched = server.servePack(pack, "example.com");
+        assertTrue(!server.wasFetched(unfetched.token()));
+    }
 }

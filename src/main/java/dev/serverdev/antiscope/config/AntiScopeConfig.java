@@ -55,7 +55,7 @@ public record AntiScopeConfig(
 
     public record Pack(PackMode mode, boolean required, String bind, int port, String publicUrl,
                        String serverId, int waitTimeoutTicks, boolean keepAfterProbe, boolean silent,
-                       PackProtection protection) {
+                       PackProtection protection, boolean verifyDownload) {
     }
 
     public record Localhost(boolean enabled, int port, int timeoutTicks) {

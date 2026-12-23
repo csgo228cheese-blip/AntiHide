@@ -38,6 +38,7 @@ Brand and channel rules add evidence without any probe:
 | `SUSPICIOUS` | No reply, blank line, bypassed pack, contradictory brand | yes (`scoring.alert-suspicious`) | no | no |
 | `CONFIRMED_MOD` | A `DISALLOWED` key resolved (freecam, xray, seedcracker, baritone, …) | yes | yes | no |
 | `CONFIRMED_CHEAT` | A `brand-cheat`/`brand-unexpected` brand, **or** a `HACK` key resolved **and** at least two independent signals | yes; a critical brand alert is sent immediately on the brand packet, before probes | yes | yes (opt-in) |
+| `EVASION` (pack request) | Pack state `LOADED` without an HTTP request for the unique per-push URL (`defender:pack-not-downloaded`) | yes | no | via `defender.mode` |
 | `EVASION` | Any `RAW_KEY`/`FILTERED_CONTROL` observation; or pack `LOADED` with translation replies but no `PACK_SHIM` (`defender:pack-spoofed`); or pack `LOADED` with no valid sign reply (`defender:sign-blocked`) | yes | no | via `defender.mode` (`KICK`/`BAN`) |
 
 Independent signals are: distinct resolved key ids, a brand anomaly or critical brand, a mod
@@ -56,6 +57,7 @@ Defender evidence:
 | `filter:<key>=<kind>` | `RAW_KEY` or `FILTERED_CONTROL` from the sign probe |
 | `defender:pack-spoofed` | pack state `LOADED`, at least one translation probe answered, but no `PACK_SHIM` anywhere (pack bypass/fake, ExploitPreventer/OpSec fallback filtering) |
 | `defender:sign-blocked` | pack state `LOADED` and every probe reply was `NO_REPLY`/`BLANK` (sign blocker) |
+| `defender:pack-not-downloaded` | `JOIN`/`MANUAL` probe pack reported `SUCCESSFULLY_LOADED` but the embedded HTTP server never received a request for that push's unique URL (for example Meteor ServerSpoof); requires `probes.pack.verify-download: true` |
 | `pack:bypassed` / `pack:failed` | declined/failed/timed-out required pack; enforced when `defender.pack-bypass: true` |
 
 ## Evidence weights
@@ -66,6 +68,7 @@ Defender evidence:
 | `RESOLVED`/`PACK_LABEL` key, `MEDIUM` confidence | 2 |
 | `RESOLVED`/`PACK_LABEL` key, `LOW` confidence | 1 |
 | `RAW_KEY` / `FILTERED_CONTROL` | 5 |
+| `defender:pack-spoofed` / `pack-not-downloaded` / `sign-blocked` | 5 |
 | `brand-cheat` / `brand-unexpected` | 10 |
 | brand anomaly (spoof / contradiction) | 2 |
 | known mod pack | 2 |

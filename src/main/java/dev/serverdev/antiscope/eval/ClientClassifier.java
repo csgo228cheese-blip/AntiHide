@@ -127,6 +127,9 @@ public final class ClientClassifier {
         // A loaded pack plus no valid sign reply at all (only NO_REPLY/BLANK) means the sign probe
         // surface was blocked (SignShield/OpSec/Autism-Defender style).
         boolean signBlocked = packLoaded && !snapshot.observations().isEmpty() && !anyValidReply;
+        // The HTTP endpoint tracked the unique URL of this push and the client never requested it,
+        // yet claimed SUCCESSFULLY_LOADED (Meteor ServerSpoof and similar fake pack status).
+        boolean packNotDownloaded = packLoaded && snapshot.packDownloadMissing();
         if (packSpoofed) {
             evidence.add(new Evidence("defender", "pack-spoofed", 5));
             score += 5;
@@ -135,7 +138,11 @@ public final class ClientClassifier {
             evidence.add(new Evidence("defender", "sign-blocked", 5));
             score += 5;
         }
-        boolean defenderEvasion = evasion || packSpoofed || signBlocked;
+        if (packNotDownloaded) {
+            evidence.add(new Evidence("defender", "pack-not-downloaded", 5));
+            score += 5;
+        }
+        boolean defenderEvasion = evasion || packSpoofed || signBlocked || packNotDownloaded;
 
         BrandVerdict brandVerdict = BrandNormalizer.verdict(snapshot.brand(), brandPolicy.strict(),
                 brandPolicy.allow(), brandPolicy.cheat());

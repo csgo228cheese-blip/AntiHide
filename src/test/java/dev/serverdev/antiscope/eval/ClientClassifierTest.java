@@ -234,6 +234,35 @@ class ClientClassifierTest {
     }
 
     @Test
+    void loadedPackWithoutDownloadRequestIsDefenderEvasion() {
+        SessionSnapshot base = snapshot(obs(), "fabric", Set.of("fabric:registry"), List.of(),
+                PackState.LOADED);
+        SessionSnapshot snapshot = new SessionSnapshot(base.uuid(), base.name(), base.brand(),
+                base.channels(), base.knownPacks(), base.observations(), base.pack(),
+                base.joinedAtTick(), base.nowTick(), base.probedBatches(), true);
+
+        Classification result = ClientClassifier.classify(snapshot, KeyCatalog.builtIn());
+
+        assertEquals(ClientClass.EVASION, result.clientClass());
+        assertTrue(result.evidence().stream().anyMatch(e -> e.kind().equals("defender")
+                && e.detail().equals("pack-not-downloaded")));
+    }
+
+    @Test
+    void loadedPackWithVerifiedDownloadIsNotFlagged() {
+        SessionSnapshot base = snapshot(obs(), "fabric", Set.of("fabric:registry"), List.of(),
+                PackState.LOADED);
+        SessionSnapshot snapshot = new SessionSnapshot(base.uuid(), base.name(), base.brand(),
+                base.channels(), base.knownPacks(), base.observations(), base.pack(),
+                base.joinedAtTick(), base.nowTick(), base.probedBatches(), false);
+
+        Classification result = ClientClassifier.classify(snapshot, KeyCatalog.builtIn());
+
+        assertTrue(result.evidence().stream().noneMatch(e -> e.kind().equals("defender")));
+        assertTrue(result.clientClass() != ClientClass.EVASION);
+    }
+
+    @Test
     void loadedPackWithShimReplyIsNotSpoofed() {
         SessionSnapshot snapshot = snapshot(obs(
                 new KeyObservation(METEOR_2, SignalKind.PACK_SHIM, "AH_METEOR", 10),

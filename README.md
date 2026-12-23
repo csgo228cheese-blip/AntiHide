@@ -43,20 +43,21 @@ standalone and only shares the PacketEvents runtime:
 mvn clean package
 ```
 
-The plugin is written to `target/AntiScope-2.3.0.jar`.
+The plugin is written to `target/AntiScope-2.4.0.jar`.
 
 ```bash
 mvn test
 ```
 
-191 unit tests covering NBT encoding for both protocol branches, batch/nonce matching, key parsing,
+195 unit tests covering NBT encoding for both protocol branches, batch/nonce matching, key parsing,
 the classifier and alert policy, brand rules, message catalogs, the pack builder (including the
-extraction-protected ZIP reader), mod whitelist/blacklist policy, the cache fingerprint state
-machine and device stores, the orchestrator state machine and the Grim bridge.
+extraction-protected ZIP reader and per-push nonce), pack HTTP request accounting, mod
+whitelist/blacklist policy, the cache fingerprint state machine and device stores, the
+orchestrator state machine and the Grim bridge.
 
 ## Install
 
-1. Put `packetevents-spigot-2.15.1.jar` and `AntiScope-2.3.0.jar` in `plugins/`.
+1. Put `packetevents-spigot-2.15.1.jar` and `AntiScope-2.4.0.jar` in `plugins/`.
 2. Restart the server. `plugins/AntiScope/config.yml`, `keys.yml`, `mods.yml` and `messages.yml` are
    created on first start.
 3. Give staff `antiscope.alerts`; the console receives alerts by default.
@@ -87,7 +88,11 @@ The player is probed once after `evaluation.join-delay-ticks`:
   Minecraft reads it through the central directory; `Expand-Archive`, `tar`, Python `zipfile` and
   similar tools reject it. This is obfuscation in the spirit of PackSquash's `disregard` level, not
   encryption: the vanilla client must be able to read every file without a mod, so perfect secrecy
-  is impossible server-side.
+  is impossible server-side. In `JOIN`/`MANUAL` mode every push gets a fresh URL and a fresh SHA-1
+  (random nonce entry), and the embedded HTTP server records whether the client actually requested
+  that URL. `SUCCESSFULLY_LOADED` without a request marks the session with `defender:pack-not-downloaded`
+  (a spoofed pack status such as Meteor ServerSpoof) and classifies it as `EVASION`; static `.zip`
+  URLs and `SERVER` mode have no request accounting and skip that check.
 * **Passive signals** - `minecraft:brand`, `minecraft:register` channels and the configuration-phase
   known packs. Vanilla, mod loaders (Fabric, Forge, NeoForge, Quilt, ...), `fml,forge` combinations
   and well-known legitimate clients are expected brands. A known cheat brand (`CumClient`, `Wurst`,
@@ -185,6 +190,7 @@ documented in [`docs/GRIM.md`](docs/GRIM.md).
 | `probes.pack.public-url` | empty | reachable URL prefix (`http(s)://...`), or empty to use the player's server hostname + fixed `port`; a complete URL ending in `.zip` pushes that static pack and skips the embedded HTTP server; `server.properties` `resource-pack` is not required |
 | `probes.pack.wait-timeout-ticks` | 300 | wait for `SUCCESSFULLY_LOADED`; a fresh client profile first shows the vanilla server-pack prompt |
 | `probes.pack.keep-after-probe` | true | keep the pack applied |
+| `probes.pack.verify-download` | true | `JOIN`/`MANUAL`: require an HTTP request for the unique per-push URL before accepting `SUCCESSFULLY_LOADED`; a missing request is `defender:pack-not-downloaded` |
 | `probes.pack.silent` | true | blank notification strings + transparent toast sprite |
 | `probes.pack.protection` | `OBFUSCATED` | `OBFUSCATED` (extraction-protected ZIP) or `NONE` (debug) |
 | `probes.localhost.enabled` | false | localhost pack URL probe |

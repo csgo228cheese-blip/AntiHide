@@ -167,4 +167,18 @@ class PackBuilderTest {
 
         assertTrue(en.contains("\"" + PackBuilder.CANARY_KEY + "\":\"" + PackBuilder.CANARY_VALUE + "\""));
     }
+
+    @Test
+    void nonceChangesTheHashWithoutTouchingTheShimContent() throws Exception {
+        byte[] first = PackBuilder.build(List.of(METEOR), true, PackProtection.OBFUSCATED, "nonce-a");
+        byte[] second = PackBuilder.build(List.of(METEOR), true, PackProtection.OBFUSCATED, "nonce-b");
+        byte[] repeated = PackBuilder.build(List.of(METEOR), true, PackProtection.OBFUSCATED, "nonce-a");
+
+        assertNotEquals(PackBuilder.sha1(first), PackBuilder.sha1(second));
+        assertEquals(PackBuilder.sha1(first), PackBuilder.sha1(repeated));
+        Map<String, byte[]> entries = entries(first);
+        assertEquals("nonce-a", new String(entries.get(PackBuilder.NONCE_ENTRY), StandardCharsets.UTF_8));
+        String en = new String(entries.get("assets/minecraft/lang/en_us.json"), StandardCharsets.UTF_8);
+        assertTrue(en.contains(ShimStrings.valueFor(METEOR)));
+    }
 }

@@ -167,3 +167,19 @@ login). Tool: `tools/antiscope_brand_probe.js` (7 checks) and a probe-disabled d
 | Control brands `vanilla`, `fabric` | No critical alert, `alerts` unchanged |
 | Duplicate suppression + classification (sign/pack off, delay 5 ticks) | `BrandDup` with `CumClient`: exactly one `CRITICAL` log line; `/antiscope check BrandDup` shows `CONFIRMED_CHEAT` with `brand-cheat CumClient (weight 10)`; `/antiscope stats BrandDup` shows class `CONFIRMED_CHEAT`, detection `brand-cheat:CumClient x1` |
 | Unit tests | 191 green (`BrandNormalizerTest`, `ClientClassifierTest` brand-only cases, `ConfigLoaderTest` brand rules, `MessageCatalogTest` escaping and critical templates) |
+
+## 2.4.0 pack download verification live validation
+
+Server: `testserver-ascope` (Paper 1.21.11, online-mode=false), AntiScope 2.4.0, PacketEvents
+2.15.1; `probes.pack.mode: JOIN`, `public-url: http://127.0.0.1:25799`, sign probe off, join delay
+5 ticks, defender mode ALERT. Tool: `tools/antiscope_pack_download_probe.js` with mineflayer bots.
+Mineflayer's `resourcePack` plugin sends `ACCEPTED` + `SUCCESSFULLY_LOADED` without downloading; the
+legit bot additionally fetched the pushed URL over HTTP before accepting.
+
+| Check | Result |
+|---|---|
+| Spoofed status (`PackSpoof`, no HTTP request) | `EVASION`, evidence `defender:pack-not-downloaded (weight 5)`, score 5; server log: `Probe pack reported SUCCESSFULLY_LOADED for PackSpoof without an HTTP request to <token>.zip (spoofed pack status)` |
+| Spoof profile JSON | `"class":"EVASION"`, `"pack":"LOADED"`, `"packDownloadMissing":true`, `"evidence":["defender:pack-not-downloaded"]` (strict `JSON.parse` succeeds) |
+| Legit status (`PackLegit`, fetched unique URL) | HTTP 200, 110318 bytes; `/antiscope check` = `CLEAN — clean client`, no evidence; profile `"packDownloadMissing":false`, `"pack":"LOADED"` |
+| Per-push uniqueness | Two pushes logged different URLs (tokens) and different SHA-1 values (`2edebb...`, `b056c0...`, later run `7a54a7...`); each new pack included the random nonce entry |
+| Unit tests | 195 green (`PackBuilderTest` nonce, `PackHttpServerTest` fetched/released token, `ClientClassifierTest` pack-not-downloaded/verified, `ConfigLoaderTest` default) |

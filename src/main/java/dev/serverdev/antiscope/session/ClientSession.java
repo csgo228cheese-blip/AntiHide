@@ -27,6 +27,7 @@ public final class ClientSession {
     private volatile String brand = "unknown";
     private volatile KnownPacks knownPacks = KnownPacks.of(List.of());
     private volatile PackState pack = PackState.NOT_USED;
+    private volatile boolean packDownloadMissing;
     private volatile int probedBatches;
 
     public ClientSession(UUID uuid, String name, long joinedAtTick) {
@@ -97,6 +98,15 @@ public final class ClientSession {
         }
     }
 
+    /** The client reported SUCCESSFULLY_LOADED without requesting the pushed pack. */
+    public boolean packDownloadMissing() {
+        return packDownloadMissing;
+    }
+
+    public void setPackDownloadMissing(boolean missing) {
+        this.packDownloadMissing = missing;
+    }
+
     public void incrementProbedBatches() {
         probedBatches++;
     }
@@ -131,7 +141,8 @@ public final class ClientSession {
 
     public SessionSnapshot snapshot(long nowTick) {
         return new SessionSnapshot(uuid, name, brand, channels, knownPacks,
-                new LinkedHashMap<>(observations), pack, joinedAtTick, nowTick, probedBatches);
+                new LinkedHashMap<>(observations), pack, joinedAtTick, nowTick, probedBatches,
+                packDownloadMissing);
     }
 
     public List<String> mods() {

@@ -39,13 +39,15 @@ public final class PackShimService implements Listener, PacketListener {
     private final AntiScopeConfig config;
     private byte[] packBytes;
     private String sha1;
+    private boolean initialized;
     private PackHttpServer http;
     private final Map<UUID, Pending> pending = new ConcurrentHashMap<>();
     private final Map<UUID, ServerWait> serverWaits = new ConcurrentHashMap<>();
     private final Map<UUID, UUID> serverPackIds = new ConcurrentHashMap<>();
     private final UUID configuredServerPackId;
 
-    private record Pending(UUID packId, UUID player, long deadlineTick, Consumer<PackState> callback) {
+    private record Pending(UUID packId, UUID player, long deadlineTick, Consumer<PackState> callback,
+                           String downloadToken) {
     }
 
     private record ServerWait(UUID player, long deadlineTick, Consumer<PackState> callback) {
@@ -111,9 +113,14 @@ public final class PackShimService implements Listener, PacketListener {
             return false;
         }
         String url;
+        byte[] pushBytes;
+        String pushSha1;
+        String downloadToken = null;
         try {
             ensurePack(keys);
             if (staticUrl()) {
+                pushBytes = packBytes;
+                pushSha1 = sha1;
                 url = config.probes().pack().publicUrl();
             } else {
                 String playerHost = null;
@@ -121,22 +128,34 @@ public final class PackShimService implements Listener, PacketListener {
                 if (virtualHost != null) {
                     playerHost = virtualHost.getHostString();
                 }
-                url = http.serve(packBytes, playerHost);
+                // A fresh nonce changes the SHA-1 as well as the URL, so the client cannot answer
+                // from its resource-pack cache and the HTTP request proves this exact push loaded.
+                pushBytes = PackBuilder.build(keys, config.probes().pack().silent(),
+                        config.probes().pack().protection(), UUID.randomUUID().toString());
+                pushSha1 = PackBuilder.sha1(pushBytes);
+                PackHttpServer.ServedPack served = http.servePack(pushBytes, playerHost);
+                url = served.url();
+                downloadToken = served.token();
             }
         } catch (RuntimeException error) {
             plugin.getLogger().warning("Pack shim could not start: " + error.getMessage());
             return false;
         }
         UUID packId = UUID.randomUUID();
-        pending.put(player.getUniqueId(), new Pending(packId, player.getUniqueId(),
-                nowTick + config.probes().pack().waitTimeoutTicks(), onResult));
+        Pending previous = pending.put(player.getUniqueId(), new Pending(packId, player.getUniqueId(),
+                nowTick + config.probes().pack().waitTimeoutTicks(), onResult, downloadToken));
+        if (previous != null && previous.downloadToken() != null && http != null) {
+            http.release(previous.downloadToken());
+        }
         session.setPackState(PackState.WAITING);
+        session.setPackDownloadMissing(false);
         // addResourcePack keeps a server resource-pack slot (if any) intact;
         // setResourcePack would replace it.
-        player.addResourcePack(packId, url, HexFormat.of().parseHex(sha1), (String) null,
+        player.addResourcePack(packId, url, HexFormat.of().parseHex(pushSha1), (String) null,
                 config.probes().pack().required());
         if (config.debug().logProbePayloads()) {
-            plugin.getLogger().info("Probe pack pushed to " + player.getName() + ": " + url);
+            plugin.getLogger().info("Probe pack pushed to " + player.getName() + ": " + url
+                    + " (sha1 " + pushSha1 + ")");
         }
         return true;
     }
@@ -151,28 +170,30 @@ public final class PackShimService implements Listener, PacketListener {
     }
 
     private void ensurePack(List<ProbeKey> keys) {
-        if (packBytes == null) {
+        if (initialized) {
+            return;
+        }
+        initialized = true;
+        if (staticUrl()) {
             packBytes = PackBuilder.build(keys, config.probes().pack().silent(),
                     config.probes().pack().protection());
             sha1 = PackBuilder.sha1(packBytes);
-            if (staticUrl()) {
-                http = null;
-                plugin.getLogger().info("Probe pack ready: " + packBytes.length + " bytes, sha1 " + sha1
-                        + ", static-url " + config.probes().pack().publicUrl());
-            } else {
-                http = new PackHttpServer(config.probes().pack().bind(), config.probes().pack().port(),
-                        config.probes().pack().publicUrl());
-                plugin.getLogger().info("Probe pack ready: " + packBytes.length + " bytes, sha1 " + sha1
-                        + ", bound on " + config.probes().pack().bind() + ":" + http.boundPort()
-                        + (config.probes().pack().publicUrl().isEmpty()
-                                ? " (URL uses the player's server hostname)" : " (public-url "
-                                + config.probes().pack().publicUrl() + ")"));
-                if (config.probes().pack().publicUrl().isEmpty() && config.probes().pack().port() == 0) {
-                    plugin.getLogger().warning("Probe pack uses a random local port because"
-                            + " probes.pack.public-url is empty and probes.pack.port is 0; set public-url or"
-                            + " a fixed port exposed to players (server.properties resource-pack is not used)");
-                }
-            }
+            http = null;
+            plugin.getLogger().info("Probe pack ready: " + packBytes.length + " bytes, sha1 " + sha1
+                    + ", static-url " + config.probes().pack().publicUrl());
+            return;
+        }
+        http = new PackHttpServer(config.probes().pack().bind(), config.probes().pack().port(),
+                config.probes().pack().publicUrl());
+        plugin.getLogger().info("Probe pack endpoint ready: fresh URL and SHA-1 per push, bound on "
+                + config.probes().pack().bind() + ":" + http.boundPort()
+                + (config.probes().pack().publicUrl().isEmpty()
+                        ? " (URL uses the player's server hostname)" : " (public-url "
+                        + config.probes().pack().publicUrl() + ")"));
+        if (config.probes().pack().publicUrl().isEmpty() && config.probes().pack().port() == 0) {
+            plugin.getLogger().warning("Probe pack uses a random local port because"
+                    + " probes.pack.public-url is empty and probes.pack.port is 0; set public-url or"
+                    + " a fixed port exposed to players (server.properties resource-pack is not used)");
         }
     }
 
@@ -237,6 +258,15 @@ public final class PackShimService implements Listener, PacketListener {
             return;
         }
         PackState next = PackShimState.next(session.packState(), status);
+        if (status == PackStatus.SUCCESSFULLY_LOADED && next == PackState.LOADED
+                && current.downloadToken() != null && http != null
+                && config.probes().pack().verifyDownload()
+                && !http.wasFetched(current.downloadToken())) {
+            session.setPackDownloadMissing(true);
+            plugin.getLogger().warning("Probe pack reported SUCCESSFULLY_LOADED for "
+                    + event.getPlayer().getName() + " without an HTTP request to "
+                    + current.downloadToken() + " (spoofed pack status)");
+        }
 
         session.setPackState(next);
         if (next == PackState.BYPASSED || next == PackState.FAILED) {
@@ -246,6 +276,9 @@ public final class PackShimService implements Listener, PacketListener {
         }
         if (next != PackState.WAITING) {
             pending.remove(uuid, current);
+            if (current.downloadToken() != null && http != null) {
+                http.release(current.downloadToken());
+            }
             plugin.getServer().getScheduler().runTask(plugin, () -> {
                 removePack(uuid, current.packId());
                 current.callback().accept(next);
@@ -305,6 +338,9 @@ public final class PackShimService implements Listener, PacketListener {
             if (session != null) {
                 session.setPackState(PackState.BYPASSED);
             }
+            if (current.downloadToken() != null && http != null) {
+                http.release(current.downloadToken());
+            }
             plugin.getLogger().warning("Probe pack push timed out for " + entry.getKey()
                     + " (pack " + current.packId() + "); the client did not answer in "
                     + config.probes().pack().waitTimeoutTicks() + " ticks (prompt declined/unanswered"
@@ -344,7 +380,10 @@ public final class PackShimService implements Listener, PacketListener {
     }
 
     public void forget(UUID player) {
-        pending.remove(player);
+        Pending removed = pending.remove(player);
+        if (removed != null && removed.downloadToken() != null && http != null) {
+            http.release(removed.downloadToken());
+        }
         serverWaits.remove(player);
         serverPackIds.remove(player);
     }
@@ -355,6 +394,8 @@ public final class PackShimService implements Listener, PacketListener {
             http = null;
         }
         packBytes = null;
+        sha1 = null;
+        initialized = false;
         pending.clear();
         serverWaits.clear();
         serverPackIds.clear();

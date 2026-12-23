@@ -35,6 +35,7 @@ public final class PackBuilder {
     public static final String CANARY_KEY = "antiscope.probe.alive";
     public static final String CANARY_VALUE = "AH_PROBE_ALIVE";
     public static final String TOAST_TEXTURE = "assets/minecraft/textures/gui/sprites/toast/system.png";
+    public static final String NONCE_ENTRY = "assets/antiscope/nonce.txt";
     public static final int TOAST_WIDTH = 160;
     public static final int TOAST_HEIGHT = 32;
 
@@ -50,6 +51,15 @@ public final class PackBuilder {
     }
 
     public static byte[] build(List<ProbeKey> keys, boolean silent, PackProtection protection) {
+        return build(keys, silent, protection, null);
+    }
+
+    /**
+     * Builds the pack with an optional per-push nonce entry. A nonce changes the bytes and SHA-1
+     * without touching the shim language files, so a client cannot satisfy the probe from its
+     * resource-pack cache and the HTTP request can be tied to this exact push.
+     */
+    public static byte[] build(List<ProbeKey> keys, boolean silent, PackProtection protection, String nonce) {
         Map<String, String> lang = new LinkedHashMap<>();
         lang.put(CANARY_KEY, CANARY_VALUE);
         for (ProbeKey key : keys) {
@@ -80,6 +90,10 @@ public final class PackBuilder {
             } catch (IOException error) {
                 throw new IllegalStateException("Could not build the probe pack", error);
             }
+        }
+        if (nonce != null && !nonce.isBlank()) {
+            entries.add(new ObfuscatedZipWriter.Entry(NONCE_ENTRY,
+                    nonce.getBytes(StandardCharsets.UTF_8)));
         }
 
         if (protection == PackProtection.OBFUSCATED) {

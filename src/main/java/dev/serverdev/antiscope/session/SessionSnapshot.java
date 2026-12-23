@@ -21,11 +21,19 @@ public record SessionSnapshot(
         PackState pack,
         long joinedAtTick,
         long nowTick,
-        int probedBatches) {
+        int probedBatches,
+        boolean packDownloadMissing) {
 
     public SessionSnapshot {
         channels = Set.copyOf(channels);
         observations = Map.copyOf(observations);
+    }
+
+    public SessionSnapshot(UUID uuid, String name, String brand, Set<String> channels, KnownPacks knownPacks,
+                           Map<String, KeyObservation> observations, PackState pack, long joinedAtTick,
+                           long nowTick, int probedBatches) {
+        this(uuid, name, brand, channels, knownPacks, observations, pack, joinedAtTick, nowTick,
+                probedBatches, false);
     }
 
     public List<String> channelList() {

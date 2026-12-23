@@ -6,6 +6,7 @@ import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -16,9 +17,14 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class PackHttpServer {
 
+    /** One push: the URL handed to the client and the token that identifies its HTTP request. */
+    public record ServedPack(String url, String token) {
+    }
+
     private final String bind;
     private final String publicUrl;
     private final Map<String, byte[]> files = new ConcurrentHashMap<>();
+    private final Set<String> fetched = ConcurrentHashMap.newKeySet();
     private HttpServer server;
     private int boundPort;
 
@@ -43,7 +49,7 @@ public final class PackHttpServer {
 
     /** Stores the pack bytes and returns the URL for a local test caller. */
     public String serve(byte[] pack) {
-        return serve(pack, null, true);
+        return servePack(pack, null, true).url();
     }
 
     /**
@@ -53,13 +59,32 @@ public final class PackHttpServer {
      * address is never advertised to a remote player.
      */
     public String serve(byte[] pack, String playerHost) {
-        return serve(pack, playerHost, false);
+        return servePack(pack, playerHost).url();
     }
 
-    private String serve(byte[] pack, String playerHost, boolean allowBindFallback) {
+    /** Stores the pack bytes and returns both the URL and the token used for request accounting. */
+    public ServedPack servePack(byte[] pack, String playerHost) {
+        return servePack(pack, playerHost, false);
+    }
+
+    private ServedPack servePack(byte[] pack, String playerHost, boolean allowBindFallback) {
         String token = UUID.randomUUID().toString().replace("-", "") + ".zip";
         files.put(token, pack);
-        return baseUrl(playerHost, allowBindFallback) + "/ah/" + token;
+        return new ServedPack(baseUrl(playerHost, allowBindFallback) + "/ah/" + token, token);
+    }
+
+    /** True when the client actually requested this token over HTTP. */
+    public boolean wasFetched(String token) {
+        return token != null && fetched.contains(token);
+    }
+
+    /** Drops the pack bytes and the request flag once the push reached a final state. */
+    public void release(String token) {
+        if (token == null) {
+            return;
+        }
+        files.remove(token);
+        fetched.remove(token);
     }
 
     public int boundPort() {
@@ -105,11 +130,13 @@ public final class PackHttpServer {
     private void handle(HttpExchange exchange) throws IOException {
         try (exchange) {
             String path = exchange.getRequestURI().getPath();
-            byte[] data = files.get(path.substring(path.lastIndexOf('/') + 1));
+            String token = path.substring(path.lastIndexOf('/') + 1);
+            byte[] data = files.get(token);
             if (data == null) {
                 exchange.sendResponseHeaders(404, -1);
                 return;
             }
+            fetched.add(token);
             exchange.getResponseHeaders().set("Content-Type", "application/zip");
             exchange.sendResponseHeaders(200, data.length);
             exchange.getResponseBody().write(data);
@@ -121,5 +148,7 @@ public final class PackHttpServer {
             server.stop(0);
             server = null;
         }
+        files.clear();
+        fetched.clear();
     }
 }

@@ -24,6 +24,7 @@ class ConfigLoaderTest {
         assertEquals(PackMode.OFF, config.probes().pack().mode());
         assertEquals(PackProtection.OBFUSCATED, config.probes().pack().protection());
         assertEquals(300, config.probes().pack().waitTimeoutTicks());
+        assertTrue(config.probes().pack().verifyDownload());
         assertEquals("", config.probes().pack().serverId());
         assertEquals(DefenderMode.KICK, config.defender().mode());
         assertTrue(config.defender().noReply());

@@ -1,5 +1,25 @@
 # Changelog
 
+## 2.4.0
+
+* **Resource-pack download verification (`JOIN`/`MANUAL` mode):** every push now builds a fresh pack
+  with a random nonce entry (new SHA-1) and gets a unique URL token, so a client cannot satisfy the
+  probe from its resource-pack cache. The embedded `PackHttpServer` records whether the token was
+  actually requested over HTTP. If the client reports `SUCCESSFULLY_LOADED` without a request, the
+  session is marked `packDownloadMissing`, classified as `EVASION` with evidence
+  `defender:pack-not-downloaded` (weight 5, handled by the `defender` policy) even when sign probes
+  are off; the profile JSON contains `"packDownloadMissing": true`. Legitimately downloaded packs
+  stay `CLEAN`. Static `.zip` URLs and `SERVER` mode have no request accounting and skip the check
+  (`probes.pack.verify-download: true` default).
+* **Token lifecycle:** per-push pack bytes and request flags are released on final status, timeout,
+  quit and stop instead of accumulating for the lifetime of the server.
+* **Profile JSON fix:** profiles now escape control characters (`\u0006` in a client brand used to
+  make the file invalid JSON for strict parsers).
+* **Tests/live:** 195 unit tests green (nonce pack bytes/hash, HTTP fetched/released token, classifier
+  `pack-not-downloaded`, config default). Live on Paper 1.21.11 with mineflayer: `PackSpoof` claimed
+  `SUCCESSFULLY_LOADED` without an HTTP request -> `EVASION`, `defender:pack-not-downloaded`,
+  profile flag true; `PackLegit` downloaded the unique URL bytes -> `CLEAN`, profile flag false.
+
 ## 2.3.0
 
 * **Immediate client-brand detection:** `minecraft:brand` is checked as soon as the brand packet

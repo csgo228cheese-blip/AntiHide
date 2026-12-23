@@ -43,7 +43,7 @@ standalone and only shares the PacketEvents runtime:
 mvn clean package
 ```
 
-The plugin is written to `target/AntiScope-2.2.0.jar`.
+The plugin is written to `target/AntiScope-2.2.1.jar`.
 
 ```bash
 mvn test
@@ -56,7 +56,7 @@ orchestrator state machine and the Grim bridge.
 
 ## Install
 
-1. Put `packetevents-spigot-2.15.1.jar` and `AntiScope-2.2.0.jar` in `plugins/`.
+1. Put `packetevents-spigot-2.15.1.jar` and `AntiScope-2.2.1.jar` in `plugins/`.
 2. Restart the server. `plugins/AntiScope/config.yml`, `keys.yml`, `mods.yml` and `messages.yml` are
    created on first start.
 3. Give staff `antiscope.alerts`; the console receives alerts by default.
@@ -236,18 +236,20 @@ See [`docs/GRIM.md`](docs/GRIM.md) for the contract and the public `AntiScopeApi
 
 `language: en_EN|ru_RU` selects `messages.yml` or `messages_ru_RU.yml`.
 `player-locale: true` follows each player's `Player#locale()` (`ru` → Russian, any other
-locale → English); console and non-player senders use `language`. Missing RU keys fall
-back to the bundled English file.
+locale → English); console and non-player senders use `language`. A file in `plugins/AntiScope/`
+overrides the bundled catalog; without one, the bundled catalog of the selected language is used,
+and missing RU keys fall back to bundled English. Multi-line templates are sent as separate chat
+lines, so every line must carry its own balanced MiniMessage tags.
 
 ## Commands and permissions
 
 | Command | Permission | Description |
 |---|---|---|
-| `/antiscope status` | `antiscope.admin` | sessions, probed, confirmed, alerts, AntiCheat state, TPS |
+| `/antiscope status [player]` | `antiscope.admin` | plugin status (sessions, probed, confirmed, alerts, AntiCheat, TPS) or a player card with class, mods, client, pack, observations and joins (online or stored) |
 | `/antiscope stats <player>` | `antiscope.admin` | persisted class, mods, detections, devices, linked accounts and joins (online or offline) |
 | `/antiscope check <player>` | `antiscope.admin` | evidence list for the last classification |
 | `/antiscope scan <player>` | `antiscope.scan` | start an on-demand probe run |
-| `/antiscope profile <player>` | `antiscope.admin` | write and print the JSON profile path |
+| `/antiscope profile <player>` | `antiscope.admin` | write the JSON profile, print its path and the player card |
 | `/antiscope whitelist <add\|remove\|list\|enable\|disable> [mod]` | `antiscope.admin` | manage the strict whitelist |
 | `/antiscope blacklist <add\|remove\|list> [mod] [action] [duration] [reason...]` | `antiscope.admin` | manage blacklisted mods |
 | `/antiscope reload` | `antiscope.admin` | reload `config.yml`, `keys.yml`, `mods.yml`, `messages.yml` |

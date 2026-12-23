@@ -143,3 +143,13 @@ Server: local `officialserver` on Paper 26.3 build 277 with `server.properties`:
 
 Production deployed with AntiScope 2.2.0, `probes.pack.mode: SERVER`, matching `server-id`,
 `require-resource-pack=true` and `defender.mode: KICK`; restart required.
+
+## 2.2.1 command output, alert and tab fixes
+
+| Check | Result |
+|---|---|
+| Unit tests | 181 tests green (`mvn test`), including `MessageCatalogTest` (plain-string keys, RU/EN key parity, dot-path conflict rejected, per-line MiniMessage parse without leaked tags, player-locale/console selection) and case-insensitive tab prefix tests |
+| Live on `officialserver` (Paper 26.3, RCON) | `status`, `status <stored>`, `stats <stored>`, `check <offline>`, usage, `whitelist add/list/remove`, `blacklist add/list/remove`, `reload` all render balanced multi-line output without literal `</gray>` tags; `en_EN` and `ru_RU` both verified |
+| Alert template | Production log for Crithel showed `MemorySection[path='alert', root='YamlConfiguration']` instead of the alert text: the bundled `messages.yml` declared both `alert` and `alert.console`, and the dotted key turned `alert` into a YAML section. `alert.console` (unused) removed; `Messages.rawString` accepts only plain strings; alert now shows player, class, score and mods on two lines |
+| Tab completion | `filterPrefix` lower-cases each option (names like `Crithel` matched `cr`/`C` before only with an empty argument); `status` completes online + stored player names like `stats` |
+| Production profile after relog | Crithel (survival, after `/antiscope reload` with `CREATIVE` removed from `skip-gamemodes`): `CONFIRMED_CHEAT`, score 10, mods `meteor-client, xaero-minimap`, 26 observations, `pack: LOADED` |

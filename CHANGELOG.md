@@ -1,5 +1,26 @@
 # Changelog
 
+## 2.2.1
+
+* **Human-readable command output:** `/antiscope` commands now print structured multi-line
+  reports instead of one long raw line: class names with a plain-language explanation
+  (`CONFIRMED_CHEAT — cheat client`), sorted mod lists, formatted timestamps, capped evidence
+  and detection lists with "… and N more", section headers for linked accounts/devices, and
+  per-entry whitelist/blacklist listings. Usage prints a full command reference.
+  `/antiscope status <player>` is now supported and shows a player card (class, mods, client
+  brand, pack state, channels, observations, joins, last seen) for online or stored players.
+* **Alert text fixed:** the bundled `messages.yml` defined both `alert` and `alert.console`;
+  the dotted key turned `alert` into a YAML section, so chat/console alerts rendered as
+  `MemorySection[path='alert', root='YamlConfiguration']`. Removed the unused `alert.console`
+  key, made message resolution ignore non-string values, and alerts now show the player, class,
+  score and mods on two lines.
+* **Localization:** players with a Russian client locale now get the bundled Russian catalog
+  even when no `messages_ru_RU.yml` exists in the plugin folder; a file on disk still overrides
+  it, and missing RU keys fall back to bundled RU and then English.
+* **Tab completion:** player names are matched case-insensitively, so suggestions no longer
+  disappear after typing the first letter (`cr` → `Crithel`); `status` now completes player
+  names (online + stored), as do `stats`, `check`, `scan` and `profile`.
+
 ## 2.2.0
 
 * **Server-delivered pack (`probes.pack.mode: SERVER`).** AntiScope no longer has to push the

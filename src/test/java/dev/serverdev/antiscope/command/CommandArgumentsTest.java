@@ -24,4 +24,15 @@ class CommandArgumentsTest {
         assertEquals(AntiScopeCommand.subcommands(), AntiScopeCommand.filterPrefix(
                 AntiScopeCommand.subcommands(), ""));
     }
+
+    @Test
+    void tabCompleteMatchesPlayerNamesCaseInsensitively() {
+        List<String> names = List.of("Crithel", "p0zet1v4ik", "MR_DEDOKI");
+        assertEquals(List.of("Crithel"), AntiScopeCommand.filterPrefix(names, "cr"));
+        assertEquals(List.of("Crithel"), AntiScopeCommand.filterPrefix(names, "C"));
+        assertEquals(List.of("p0zet1v4ik"), AntiScopeCommand.filterPrefix(names, "P"));
+        assertEquals(List.of("MR_DEDOKI"), AntiScopeCommand.filterPrefix(names, "mr_"));
+        assertEquals(names, AntiScopeCommand.filterPrefix(names, ""));
+        assertTrue(AntiScopeCommand.filterPrefix(names, "x").isEmpty());
+    }
 }

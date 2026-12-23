@@ -61,6 +61,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Comparator;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -477,16 +478,20 @@ public final class AntiScopePlugin extends JavaPlugin implements Listener {
     }
 
     private void alert(String playerName, Classification classification) {
-        Map<String, String> placeholders = Map.of(
-                "player", playerName,
-                "class", classification.clientClass().name(),
-                "detail", classification.detail());
+        Map<String, String> placeholders = new HashMap<>();
+        placeholders.put("player", playerName);
+        placeholders.put("class", classification.clientClass().name());
+        placeholders.put("score", String.valueOf(classification.score()));
+        placeholders.put("mods", classification.mods().isEmpty() ? "-"
+                : classification.mods().stream().sorted(String.CASE_INSENSITIVE_ORDER)
+                .collect(java.util.stream.Collectors.joining(", ")));
+        placeholders.put("detail", classification.detail() == null ? "-" : classification.detail());
         if (config().alerts().console()) {
-            Bukkit.getConsoleSender().sendMessage(messages.get(Bukkit.getConsoleSender(), "alert", placeholders));
+            messages.send(Bukkit.getConsoleSender(), "alert", placeholders);
         }
         for (Player online : Bukkit.getOnlinePlayers()) {
             if (online.hasPermission(config().alerts().permission())) {
-                online.sendMessage(messages.get(online, "alert", placeholders));
+                messages.send(online, "alert", placeholders);
             }
         }
     }

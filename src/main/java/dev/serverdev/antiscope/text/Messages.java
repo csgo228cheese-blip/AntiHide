@@ -15,15 +15,18 @@ import java.nio.charset.StandardCharsets;
 import java.util.Map;
 
 /**
- * MiniMessage messages from {@code messages.yml}/{@code messages_ru_RU.yml}. Missing keys fall back
- * to the bundled English file, and player senders follow their Minecraft locale when enabled.
+ * MiniMessage messages from {@code messages.yml}/{@code messages_ru_RU.yml}. A file on disk
+ * overrides the bundled resource; missing keys fall back to the bundled text of the selected
+ * language and then to English. Multi-line templates are sent as separate chat lines by
+ * {@link #send(CommandSender, String, Map)}.
  */
 public final class Messages {
 
     private final Plugin plugin;
     private volatile FileConfiguration en;
     private volatile FileConfiguration ru;
-    private volatile FileConfiguration defaults;
+    private volatile FileConfiguration bundledEn;
+    private volatile FileConfiguration bundledRu;
     private volatile String language = "en_EN";
     private volatile boolean playerLocale = true;
 
@@ -33,18 +36,26 @@ public final class Messages {
     }
 
     public void reload() {
-        en = YamlConfiguration.loadConfiguration(new File(plugin.getDataFolder(), "messages.yml"));
-        ru = YamlConfiguration.loadConfiguration(new File(plugin.getDataFolder(), "messages_ru_RU.yml"));
+        File folder = plugin.getDataFolder();
+        en = YamlConfiguration.loadConfiguration(new File(folder, "messages.yml"));
+        ru = YamlConfiguration.loadConfiguration(new File(folder, "messages_ru_RU.yml"));
+        bundledEn = loadBundled("messages.yml");
+        bundledRu = loadBundled("messages_ru_RU.yml");
         String configured = plugin.getConfig().getString("language", "en_EN");
-        language = configured.equalsIgnoreCase("ru_RU") ? "ru_RU" : "en_EN";
+        language = configured != null && configured.equalsIgnoreCase("ru_RU") ? "ru_RU" : "en_EN";
         playerLocale = plugin.getConfig().getBoolean("player-locale", true);
-        try (InputStream stream = plugin.getResource("messages.yml")) {
-            if (stream != null) {
-                defaults = YamlConfiguration.loadConfiguration(
-                        new InputStreamReader(stream, StandardCharsets.UTF_8));
+    }
+
+    private FileConfiguration loadBundled(String name) {
+        try (InputStream stream = plugin.getResource(name)) {
+            if (stream == null) {
+                return null;
             }
-        } catch (Exception ignored) {
-            defaults = null;
+            return YamlConfiguration.loadConfiguration(
+                    new InputStreamReader(stream, StandardCharsets.UTF_8));
+        } catch (Exception error) {
+            plugin.getLogger().warning("Could not read bundled " + name + ": " + error.getMessage());
+            return null;
         }
     }
 
@@ -61,28 +72,77 @@ public final class Messages {
     }
 
     public Component get(CommandSender sender, String key, Map<String, String> placeholders) {
-        FileConfiguration file = select(sender);
-        String raw = file.getString(key);
-        if (raw == null && en != null) {
-            raw = en.getString(key);
-        }
-        if (raw == null && defaults != null) {
-            raw = defaults.getString(key);
-        }
-        if (raw == null) {
-            raw = key;
-        }
-        for (Map.Entry<String, String> entry : placeholders.entrySet()) {
-            raw = raw.replace("%" + entry.getKey() + "%", entry.getValue());
-        }
-        return MiniMessage.miniMessage().deserialize(raw);
+        String raw = resolveRaw(sender, key);
+        return MiniMessage.miniMessage().deserialize(apply(raw == null ? key : raw, placeholders));
     }
 
-    private FileConfiguration select(CommandSender sender) {
-        if (playerLocale && sender instanceof Player player
-                && "ru".equalsIgnoreCase(player.locale().getLanguage()) && ru != null) {
-            return ru;
+    public void send(CommandSender sender, String key) {
+        send(sender, key, Map.of());
+    }
+
+    /** Sends a template line by line, so a multi-line message becomes separate chat lines. */
+    public void send(CommandSender sender, String key, Map<String, String> placeholders) {
+        String raw = resolveRaw(sender, key);
+        for (String line : apply(raw == null ? key : raw, placeholders).split("\n", -1)) {
+            if (!line.isEmpty()) {
+                sender.sendMessage(MiniMessage.miniMessage().deserialize(line));
+            }
         }
-        return "ru_RU".equals(language) && ru != null ? ru : en;
+    }
+
+    /** Raw template for the selected language, or an empty string when the key is absent. */
+    public String text(CommandSender sender, String key) {
+        String raw = resolveRaw(sender, key);
+        return raw == null ? "" : raw;
+    }
+
+    private String resolveRaw(CommandSender sender, String key) {
+        boolean russian = russian(sender);
+        String raw = rawString(russian ? ru : en, key);
+        if (raw != null) {
+            return raw;
+        }
+        raw = rawString(russian ? bundledRu : bundledEn, key);
+        if (raw != null) {
+            return raw;
+        }
+        if (russian) {
+            raw = rawString(bundledEn, key);
+            if (raw != null) {
+                return raw;
+            }
+        }
+        return null;
+    }
+
+    /** Only plain string values count: a dot-path section conflict (e.g. {@code alert.console}) is skipped. */
+    static String rawString(FileConfiguration file, String key) {
+        if (file == null) {
+            return null;
+        }
+        Object value = file.get(key);
+        return value instanceof String string ? string : null;
+    }
+
+    static String apply(String raw, Map<String, String> placeholders) {
+        String result = raw;
+        for (Map.Entry<String, String> entry : placeholders.entrySet()) {
+            result = result.replace("%" + entry.getKey() + "%",
+                    entry.getValue() == null ? "" : entry.getValue());
+        }
+        return result;
+    }
+
+    private boolean russian(CommandSender sender) {
+        String playerLanguage = sender instanceof Player player ? player.locale().getLanguage() : null;
+        return russian(playerLanguage, playerLocale, language);
+    }
+
+    /** A player follows their own locale when enabled; console and offline-style senders use the configured one. */
+    static boolean russian(String playerLanguage, boolean playerLocale, String configured) {
+        if (playerLanguage != null && playerLocale) {
+            return "ru".equalsIgnoreCase(playerLanguage);
+        }
+        return "ru_RU".equalsIgnoreCase(configured);
     }
 }

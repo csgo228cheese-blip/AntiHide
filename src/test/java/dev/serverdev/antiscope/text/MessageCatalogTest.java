@@ -38,6 +38,8 @@ class MessageCatalogTest {
                 assertInstanceOf(String.class, yaml.get(key), name + ":" + key);
             }
             assertNotNull(Messages.rawString(yaml, "alert"), name + ": alert");
+            assertNotNull(Messages.rawString(yaml, "alert-critical-cheat"), name + ": alert-critical-cheat");
+            assertNotNull(Messages.rawString(yaml, "alert-critical-unexpected"), name + ": alert-critical-unexpected");
             assertNotNull(Messages.rawString(yaml, "word-yes"), name + ": word-yes");
             assertNotNull(Messages.rawString(yaml, "word-no"), name + ": word-no");
         }
@@ -91,5 +93,13 @@ class MessageCatalogTest {
                 Map.of("player", "Crithel", "mods", "meteor-client"));
         assertEquals("Crithel|meteor-client|%missing%", rendered);
         assertTrue(Messages.apply("a\nb", Map.of()).split("\n").length == 2);
+    }
+
+    @Test
+    void placeholderValuesCannotInjectMiniMessageTags() {
+        String line = Messages.apply("<gray>%brand%</gray>", Map.of("brand", "<red>Fake\\Client"));
+        String plain = PlainTextComponentSerializer.plainText()
+                .serialize(MiniMessage.miniMessage().deserialize(line));
+        assertEquals("<red>Fake\\Client", plain);
     }
 }

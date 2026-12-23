@@ -21,6 +21,8 @@ Brand and channel rules add evidence without any probe:
 
 | Rule | Meaning |
 |---|---|
+| `brand-cheat:<brand>` | A word from `probes.brand.cheat` is present (`CumClient`, `Wurst`, ...): known cheat client brand. Checked before the allow list. |
+| `brand-unexpected:<brand>` | A non-empty brand outside `probes.brand.allow` with `probes.brand.strict: true` (for example `TotallyCustomClient`). Vanilla, loaders (`fabric`, `quilt`, `forge`, `fml,forge`, `neoforge`, ...), versioned forms and known legitimate clients are allowed. |
 | `vanilla` brand with `fabric:*`/`c:*` channels | The brand was spoofed. |
 | Hard-coded client brands (`lunarclient:v2.21.33-2612`, `lunarclient:1.20.x`, `CB`) | A cheat client's fixed spoof string. |
 | Lunar/Feather brand without its own channels | Contradiction. |
@@ -35,11 +37,13 @@ Brand and channel rules add evidence without any probe:
 | `LIKELY_MOD` | Only neutral/utility keys resolved, or a single cheat key without a second signal | no | no | no |
 | `SUSPICIOUS` | No reply, blank line, bypassed pack, contradictory brand | yes (`scoring.alert-suspicious`) | no | no |
 | `CONFIRMED_MOD` | A `DISALLOWED` key resolved (freecam, xray, seedcracker, baritone, …) | yes | yes | no |
-| `CONFIRMED_CHEAT` | A `HACK` key resolved **and** at least two independent signals | yes | yes | yes (opt-in) |
+| `CONFIRMED_CHEAT` | A `brand-cheat`/`brand-unexpected` brand, **or** a `HACK` key resolved **and** at least two independent signals | yes; a critical brand alert is sent immediately on the brand packet, before probes | yes | yes (opt-in) |
 | `EVASION` | Any `RAW_KEY`/`FILTERED_CONTROL` observation; or pack `LOADED` with translation replies but no `PACK_SHIM` (`defender:pack-spoofed`); or pack `LOADED` with no valid sign reply (`defender:sign-blocked`) | yes | no | via `defender.mode` (`KICK`/`BAN`) |
 
-Independent signals are: distinct resolved key ids, a brand anomaly, a mod known-pack entry, and a
-mod channel registered by the same namespace as a resolved mod.
+Independent signals are: distinct resolved key ids, a brand anomaly or critical brand, a mod
+known-pack entry, and a mod channel registered by the same namespace as a resolved mod. A critical
+brand already confirms `CONFIRMED_CHEAT` on its own; its immediate alert is counted once per join
+and the later probe classification fills in mods/evidence without sending a duplicate alert.
 
 EVASION outranks CONFIRMED_*, but the resolved mods stay in the evidence. A filter is a privacy
 tool, not proof of cheating: it is never forwarded to AntiCheat; the separate `defender` policy
@@ -62,7 +66,8 @@ Defender evidence:
 | `RESOLVED`/`PACK_LABEL` key, `MEDIUM` confidence | 2 |
 | `RESOLVED`/`PACK_LABEL` key, `LOW` confidence | 1 |
 | `RAW_KEY` / `FILTERED_CONTROL` | 5 |
-| brand anomaly | 2 |
+| `brand-cheat` / `brand-unexpected` | 10 |
+| brand anomaly (spoof / contradiction) | 2 |
 | known mod pack | 2 |
 | mod channel registered | 2 |
 | pack bypass/failure | 2 |
@@ -74,7 +79,9 @@ verdict on its own.
 
 ## Cooldown and punishment
 
-* One alert per player per `scoring.alert-cooldown-seconds` (120 s by default).
+* One alert per player per `scoring.alert-cooldown-seconds` (120 s by default). The immediate
+  critical brand alert is sent before the probe classification and is deduplicated per join; it is
+  not subject to the probe cooldown, so staff see it as soon as the brand packet arrives.
 * `scoring.punish.enabled` defaults to `false`. When enabled, the command runs only for
   `CONFIRMED_CHEAT`; `%player%` is replaced.
 * When AntiCheat accepts the flag and `integrations.grim.suppress-native-alerts` is `true`, AntiScope

@@ -1,6 +1,7 @@
 package dev.serverdev.antiscope.probe;
 
 import dev.serverdev.antiscope.config.AntiScopeConfig;
+import dev.serverdev.antiscope.eval.BrandPolicy;
 import dev.serverdev.antiscope.eval.Classification;
 import dev.serverdev.antiscope.eval.ClientClassifier;
 import dev.serverdev.antiscope.keys.KeyCatalog;
@@ -69,6 +70,7 @@ public final class ProbeOrchestrator {
     private final Transport transport;
     private final BiConsumer<ClientSession, Classification> onClassified;
     private final java.util.function.Supplier<ModPolicy> policy;
+    private final BrandPolicy brandPolicy;
     private final Map<UUID, Run> runs = new LinkedHashMap<>();
     private final Deque<Run> waiting = new ArrayDeque<>();
 
@@ -85,6 +87,7 @@ public final class ProbeOrchestrator {
         this.transport = transport;
         this.onClassified = onClassified;
         this.policy = policy;
+        this.brandPolicy = BrandPolicy.from(config.probes().brand());
     }
 
     public void begin(ClientSession session, long nowTick) {
@@ -254,7 +257,8 @@ public final class ProbeOrchestrator {
         }
         run.phase = Phase.DONE;
         ClientSession session = run.session;
-        Classification classification = ClientClassifier.classify(session.snapshot(nowTick), catalog, policy.get());
+        Classification classification = ClientClassifier.classify(session.snapshot(nowTick), catalog,
+                policy.get(), brandPolicy);
         onClassified.accept(session, classification);
     }
 

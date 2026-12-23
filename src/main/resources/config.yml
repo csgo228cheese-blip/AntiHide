@@ -151,8 +151,86 @@ probes:
     enabled: true
 
   # Read minecraft:brand and minecraft:register. Cheap, always on.
+  # Vanilla and mod loaders are expected brands. A brand that is not in `allow` (for
+  # example "CumClient") is classified CONFIRMED_CHEAT and raises its critical alert
+  # immediately when the brand packet arrives, without waiting for probes.
   brand:
     enabled: true
+    # false -> only brands matching a word from `cheat` raise the critical alert.
+    strict: true
+    # Case-insensitive whole brand, comma-separated component (fml,forge) or name before
+    # ":version" / " 1.2.3". These are normal clients and never trigger the brand alert.
+    allow:
+      - vanilla
+      - minecraft
+      - fabric
+      - fabricloader
+      - quilt
+      - forge
+      - fml
+      - neoforge
+      - liteloader
+      - rift
+      - optifine
+      - babric
+      - ornithe
+      - legacyfabric
+      - lunarclient
+      - feather
+      - featherclient
+      - badlion
+      - badlionclient
+      - badlion client
+      - labymod
+      - labymod3
+      - labymod4
+      - tlauncher
+      - eaglercraft
+      - eaglercraftx
+    # Brand words that mark a known cheat client. Checked before `allow`, so a
+    # spoofed "forge cheat" or "lunarclient:cheat" is still flagged.
+    cheat:
+      - cumclient
+      - wurst
+      - meteor
+      - meteor-client
+      - impact
+      - impactclient
+      - future
+      - futureclient
+      - aristois
+      - gamesense
+      - intercept
+      - kronos
+      - vape
+      - vapeclient
+      - entropy
+      - drip
+      - dripclient
+      - rise
+      - novoline
+      - exhibition
+      - astolfo
+      - salhack
+      - seppuku
+      - rusherhack
+      - bleachhack
+      - liquidbounce
+      - sigma
+      - nodus
+      - konas
+      - pyro
+      - phobos
+      - kami
+      - inertia
+      - skillclient
+      - cheatbreaker
+      - cheat
+      - cheatclient
+      - hack
+      - hacked
+      - hackclient
+      - cb
 
   # AntiScope normally refuses to run probes that would show a toast (localhost,
   # cache) unless the silent pack is active. Set this to true only if you accept

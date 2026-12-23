@@ -64,7 +64,11 @@ public record AntiScopeConfig(
     public record KnownPacks(boolean enabled) {
     }
 
-    public record Brand(boolean enabled) {
+    public record Brand(boolean enabled, boolean strict, List<String> allow, List<String> cheat) {
+        public Brand {
+            allow = List.copyOf(allow == null ? List.of() : allow);
+            cheat = List.copyOf(cheat == null ? List.of() : cheat);
+        }
     }
 
     public record Stealth(boolean allowWithoutPack) {

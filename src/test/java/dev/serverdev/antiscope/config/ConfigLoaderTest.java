@@ -3,6 +3,8 @@ package dev.serverdev.antiscope.config;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -36,6 +38,26 @@ class ConfigLoaderTest {
         assertTrue(config.integrations().essentials().enabled());
         assertTrue(config.integrations().essentials().captureNativeBans());
         assertTrue(config.fingerprint().cache().enroll());
+    }
+
+    @Test
+    void brandRulesHaveSafeDefaultsAndRespectOverrides() {
+        AntiScopeConfig defaults = ConfigLoader.load(new YamlConfiguration());
+        assertTrue(defaults.probes().brand().enabled());
+        assertTrue(defaults.probes().brand().strict());
+        assertTrue(defaults.probes().brand().allow().contains("fabric"));
+        assertTrue(defaults.probes().brand().allow().contains("forge"));
+        assertTrue(defaults.probes().brand().cheat().contains("cumclient"));
+
+        YamlConfiguration yaml = new YamlConfiguration();
+        yaml.set("probes.brand.strict", false);
+        yaml.set("probes.brand.allow", List.of(" MyClient ", "myclient"));
+        yaml.set("probes.brand.cheat", List.of("EvilBrand"));
+        AntiScopeConfig custom = ConfigLoader.load(yaml);
+
+        assertFalse(custom.probes().brand().strict());
+        assertEquals(List.of("myclient"), custom.probes().brand().allow());
+        assertEquals(List.of("evilbrand"), custom.probes().brand().cheat());
     }
 
     @Test

@@ -1,5 +1,33 @@
 # Changelog
 
+## 2.3.0
+
+* **Immediate client-brand detection:** `minecraft:brand` is checked as soon as the brand packet
+  arrives (and again on join if the packet came during configuration), without waiting for the
+  join delay, pack wait or sign probes. Vanilla, mod loaders (`fabric`, `quilt`, `forge`,
+  `fml,forge`, `neoforge`, `liteloader`, `rift`, ...), versioned forms (`forge 47.2.0`,
+  `lunarclient:v2...`) and well-known legitimate clients are expected. Any other non-empty brand
+  (`CumClient`, `TotallyCustomClient`, ...) raises a **critical alert** in chat/console with the
+  brand and class, and a matching word from the cheat brand list (`Wurst`, `CumClient`, `Meteor`, ...)
+  gives the "known cheat client brand" wording. Control characters are stripped from the displayed
+  brand and placeholder values are MiniMessage-escaped.
+* **Classification:** `brand-cheat` (cheat word) and `brand-unexpected` (strict allow-list miss)
+  evidence, weight 10; either one alone classifies the player as `CONFIRMED_CHEAT` (unless the
+  result is `EVASION`, which keeps its own priority). The independent-signal count includes the
+  brand; the later probe classification does not repeat the critical alert for the same join.
+* **Config (`probes.brand`):** new `strict` (default `true`), `allow` and `cheat` lists with built-in
+  defaults when the keys are absent from an old config; existing `enabled` still switches brand
+  collection off. Bedrock (when skipped) and `antiscope.bypass` players do not receive brand alerts.
+* **Readability/security:** placeholder values in message templates are escaped (`<` and `\`), so a
+  client-controlled brand cannot inject MiniMessage tags; stored-profile brand display strips
+  control characters.
+* **Tests/live:** 191 unit tests green (brand verdicts, allow/cheat precedence, strict off, classifier
+  brand-only `CONFIRMED_CHEAT`, config defaults/overrides, message escaping and critical templates).
+  Live on Paper 1.21.11 with mineflayer bots: 7/7 checks (`CumClient` and a custom brand alert
+  immediately with alerts count 1/2 before probes, no duplicate, vanilla/fabric silent) plus a
+  probe-disabled run confirming one critical alert, `brand-cheat` evidence in `/antiscope check` and
+  `CONFIRMED_CHEAT` in `/antiscope stats`.
+
 ## 2.2.1
 
 * **Human-readable command output:** `/antiscope` commands now print structured multi-line

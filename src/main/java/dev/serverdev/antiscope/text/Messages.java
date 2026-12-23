@@ -127,10 +127,28 @@ public final class Messages {
     static String apply(String raw, Map<String, String> placeholders) {
         String result = raw;
         for (Map.Entry<String, String> entry : placeholders.entrySet()) {
-            result = result.replace("%" + entry.getKey() + "%",
-                    entry.getValue() == null ? "" : entry.getValue());
+            result = result.replace("%" + entry.getKey() + "%", escape(entry.getValue()));
         }
         return result;
+    }
+
+    /**
+     * Escapes MiniMessage syntax in substituted values: client-controlled strings (brand, mod
+     * names, custom reasons) must never turn into chat formatting tags or swallow backslashes.
+     */
+    static String escape(String value) {
+        if (value == null || value.isEmpty()) {
+            return "";
+        }
+        StringBuilder out = new StringBuilder(value.length() + 8);
+        for (int index = 0; index < value.length(); index++) {
+            char c = value.charAt(index);
+            if (c == '\\' || c == '<') {
+                out.append('\\');
+            }
+            out.append(c);
+        }
+        return out.toString();
     }
 
     private boolean russian(CommandSender sender) {

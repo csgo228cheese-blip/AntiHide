@@ -14,6 +14,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.Consumer;
 
 /**
  * Collects the signals every client sends on its own: the brand, the channels it registers and the
@@ -28,11 +29,18 @@ public final class PassiveListener implements PacketListener {
     private final SessionRegistry sessions;
     private final boolean collectBrand;
     private final boolean collectKnownPacks;
+    private final Consumer<UUID> brandObserver;
 
     public PassiveListener(SessionRegistry sessions, boolean collectBrand, boolean collectKnownPacks) {
+        this(sessions, collectBrand, collectKnownPacks, null);
+    }
+
+    public PassiveListener(SessionRegistry sessions, boolean collectBrand, boolean collectKnownPacks,
+                           Consumer<UUID> brandObserver) {
         this.sessions = sessions;
         this.collectBrand = collectBrand;
         this.collectKnownPacks = collectKnownPacks;
+        this.brandObserver = brandObserver;
     }
 
     @Override
@@ -64,6 +72,9 @@ public final class PassiveListener implements PacketListener {
             case BRAND_CHANNEL -> {
                 if (collectBrand) {
                     session.setBrand(new String(data, StandardCharsets.UTF_8));
+                    if (brandObserver != null) {
+                        brandObserver.accept(session.uuid());
+                    }
                 }
             }
             case REGISTER_CHANNEL -> session.addChannels(ChannelPayload.parseRegister(data));

@@ -43,20 +43,20 @@ standalone and only shares the PacketEvents runtime:
 mvn clean package
 ```
 
-The plugin is written to `target/AntiScope-2.2.1.jar`.
+The plugin is written to `target/AntiScope-2.3.0.jar`.
 
 ```bash
 mvn test
 ```
 
-155 unit tests covering NBT encoding for both protocol branches, batch/nonce matching, key parsing,
-the classifier and alert policy, the pack builder (including the extraction-protected ZIP reader),
-mod whitelist/blacklist policy, the cache fingerprint state machine and device stores, the
-orchestrator state machine and the Grim bridge.
+191 unit tests covering NBT encoding for both protocol branches, batch/nonce matching, key parsing,
+the classifier and alert policy, brand rules, message catalogs, the pack builder (including the
+extraction-protected ZIP reader), mod whitelist/blacklist policy, the cache fingerprint state
+machine and device stores, the orchestrator state machine and the Grim bridge.
 
 ## Install
 
-1. Put `packetevents-spigot-2.15.1.jar` and `AntiScope-2.2.1.jar` in `plugins/`.
+1. Put `packetevents-spigot-2.15.1.jar` and `AntiScope-2.3.0.jar` in `plugins/`.
 2. Restart the server. `plugins/AntiScope/config.yml`, `keys.yml`, `mods.yml` and `messages.yml` are
    created on first start.
 3. Give staff `antiscope.alerts`; the console receives alerts by default.
@@ -88,8 +88,14 @@ The player is probed once after `evaluation.join-delay-ticks`:
   similar tools reject it. This is obfuscation in the spirit of PackSquash's `disregard` level, not
   encryption: the vanilla client must be able to read every file without a mod, so perfect secrecy
   is impossible server-side.
-* **Passive signals** — `minecraft:brand`, `minecraft:register` channels and the configuration-phase
-  known packs. Hard-coded spoof brands and a `vanilla` brand with Fabric channels are flagged.
+* **Passive signals** - `minecraft:brand`, `minecraft:register` channels and the configuration-phase
+  known packs. Vanilla, mod loaders (Fabric, Forge, NeoForge, Quilt, ...), `fml,forge` combinations
+  and well-known legitimate clients are expected brands. A known cheat brand (`CumClient`, `Wurst`,
+  ...) or - with `probes.brand.strict: true` - any other non-empty brand (for example
+  `TotallyCustomClient`) becomes `CONFIRMED_CHEAT` and raises a **critical alert immediately** when
+  the brand packet arrives, without waiting for probes; the later classification adds evidence and
+  does not repeat the alert. Hard-coded spoof brands and a `vanilla` brand with Fabric channels are
+  still flagged.
 * **Optional privacy vectors** (off by default) — a localhost pack URL for LiquidBounce Nextgen and a
   cache fingerprint; both require the silent pack, and the cache fingerprint additionally requires
   `fingerprint.cache.acknowledge-privacy: true`.
@@ -102,7 +108,7 @@ The player is probed once after `evaluation.join-delay-ticks`:
 | `LIKELY_MOD` | only utility keys, or a single cheat key without a second signal | no | no | no |
 | `SUSPICIOUS` | no reply, blank line, bypassed pack, contradictory brand | yes | no | no |
 | `CONFIRMED_MOD` | a disallowed utility resolved (freecam, xray, baritone, …) | yes | yes | no |
-| `CONFIRMED_CHEAT` | a cheat key resolved with at least two independent signals | yes | yes | opt-in |
+| `CONFIRMED_CHEAT` | a cheat/unexpected client brand, or a cheat key resolved with at least two independent signals | yes (brand: immediate critical alert) | yes | opt-in |
 | `EVASION` | a raw key or a filtered control line (translation filter) | yes | no | no |
 
 See [`docs/DETECTION.md`](docs/DETECTION.md) for the exact rules and
@@ -184,7 +190,10 @@ documented in [`docs/GRIM.md`](docs/GRIM.md).
 | `probes.localhost.enabled` | false | localhost pack URL probe |
 | `probes.localhost.port` | 15000 | LiquidBounce local HTTP port |
 | `probes.known-packs.enabled` | true | known-pack signal |
-| `probes.brand.enabled` | true | brand + channel signals |
+| `probes.brand.enabled` | true | brand + channel signals and immediate critical brand alerts |
+| `probes.brand.strict` | true | treat every non-empty brand outside `allow` as a cheat client (`brand-unexpected`, critical alert) |
+| `probes.brand.allow` | vanilla, loaders, known clients | case-insensitive allowed brand components (`fml,forge`, `lunarclient:v2...`, `forge 47.2.0`) |
+| `probes.brand.cheat` | built-in list | cheat brand words checked before `allow` (`brand-cheat`, critical alert) |
 | `probes.stealth.allow-without-pack` | false | allow localhost/cache probes without the silent pack |
 | `defender.mode` | `KICK` | `OFF`, `ALERT`, `KICK`, `BAN` for defender/anti-detection signals (filters, pack spoof/bypass, blocked sign probes) |
 | `defender.ban-duration` | empty | duration for `defender.mode: BAN` (empty = permanent) |

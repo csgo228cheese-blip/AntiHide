@@ -137,8 +137,16 @@ public final class ConfigLoader {
 
         AntiScopeConfig.KnownPacks knownPacks = new AntiScopeConfig.KnownPacks(
                 section(probes, "known-packs").getBoolean("enabled", true));
+        ConfigurationSection brandSec = section(probes, "brand");
         AntiScopeConfig.Brand brand = new AntiScopeConfig.Brand(
-                section(probes, "brand").getBoolean("enabled", true));
+                brandSec.getBoolean("enabled", true),
+                brandSec.getBoolean("strict", true),
+                brandSec.contains("allow")
+                        ? normalizeTokens(brandSec.getStringList("allow"))
+                        : dev.serverdev.antiscope.probe.passive.BrandNormalizer.DEFAULT_ALLOWED,
+                brandSec.contains("cheat")
+                        ? normalizeTokens(brandSec.getStringList("cheat"))
+                        : dev.serverdev.antiscope.probe.passive.BrandNormalizer.DEFAULT_CHEAT);
 
         ConfigurationSection cacheSec = section(section(yaml, "fingerprint"), "cache");
         boolean cacheEnabled = cacheSec.getBoolean("enabled", false);
@@ -257,5 +265,16 @@ public final class ConfigLoader {
             return List.of();
         }
         return values.stream().map(v -> v.toUpperCase(Locale.ROOT)).toList();
+    }
+
+    private static List<String> normalizeTokens(List<String> values) {
+        if (values == null) {
+            return List.of();
+        }
+        return values.stream()
+                .filter(value -> value != null && !value.isBlank())
+                .map(value -> value.trim().toLowerCase(Locale.ROOT))
+                .distinct()
+                .toList();
     }
 }

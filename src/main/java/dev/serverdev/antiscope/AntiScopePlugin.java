@@ -10,8 +10,10 @@ import dev.serverdev.antiscope.config.AntiScopeConfig;
 import dev.serverdev.antiscope.config.ConfigLoader;
 import dev.serverdev.antiscope.config.PackMode;
 import dev.serverdev.antiscope.eval.AlertPolicy;
+import dev.serverdev.antiscope.eval.BrandPolicy;
 import dev.serverdev.antiscope.eval.Classification;
 import dev.serverdev.antiscope.eval.ClientClassifier;
+import dev.serverdev.antiscope.eval.Evidence;
 import dev.serverdev.antiscope.fingerprint.CacheFingerprintService;
 import dev.serverdev.antiscope.fingerprint.DeviceStore;
 import dev.serverdev.antiscope.integration.BanDuration;
@@ -25,6 +27,7 @@ import dev.serverdev.antiscope.policy.ModPolicy;
 import dev.serverdev.antiscope.probe.ProbeOrchestrator;
 import dev.serverdev.antiscope.probe.SignalKind;
 import dev.serverdev.antiscope.probe.anvil.AnvilProbeService;
+import dev.serverdev.antiscope.probe.passive.BrandNormalizer;
 import dev.serverdev.antiscope.probe.passive.PassiveListener;
 import dev.serverdev.antiscope.probe.pack.PackShimService;
 import dev.serverdev.antiscope.probe.sign.SignBatch;
@@ -42,6 +45,7 @@ import org.bukkit.BanList;
 import org.bukkit.BanEntry;
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
+import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -111,6 +115,8 @@ public final class AntiScopePlugin extends JavaPlugin implements Listener {
     private final Set<String> seenBanKeys = ConcurrentHashMap.newKeySet();
     /** Players whose cache fingerprint probe already started this join (it runs after classification). */
     private final Set<UUID> cacheProbed = ConcurrentHashMap.newKeySet();
+    /** Players already covered by an immediate critical brand alert this join. */
+    private final Set<UUID> criticalBrandAlerted = ConcurrentHashMap.newKeySet();
     private volatile long tick;
 
     @Override
@@ -172,7 +178,7 @@ public final class AntiScopePlugin extends JavaPlugin implements Listener {
         });
         signListener = new SignProbeListener(this, signService, this::onSignReply);
         passiveListener = new PassiveListener(sessions, config().probes().brand().enabled(),
-                config().probes().knownPacks().enabled());
+                config().probes().knownPacks().enabled(), this::onBrandObserved);
         packShim = new PackShimService(this, sessions, config());
         anvil = new AnvilProbeService(this);
         orchestrator = new ProbeOrchestrator(config(), keys, new Transport(), this::onClassified,
@@ -217,6 +223,7 @@ public final class AntiScopePlugin extends JavaPlugin implements Listener {
         sessions.clear();
         classifications.clear();
         scanFutures.clear();
+        criticalBrandAlerted.clear();
     }
 
     private void unregister(PacketListenerCommon token) {
@@ -255,6 +262,7 @@ public final class AntiScopePlugin extends JavaPlugin implements Listener {
                     ? "" : player.getAddress().getAddress().getHostAddress();
             stats.recordJoin(player.getUniqueId(), player.getName(), ip, System.currentTimeMillis());
         }
+        checkBrandCritical(player.getUniqueId());
         if (!config().enabled() || !eligible(player)) {
             if (config().debug().logProbePayloads()) {
                 getLogger().info("Join probe skipped for " + player.getName() + ": enabled=" + config().enabled()
@@ -299,6 +307,7 @@ public final class AntiScopePlugin extends JavaPlugin implements Listener {
             cacheFingerprint.forget(player.getUniqueId());
         }
         cacheProbed.remove(player.getUniqueId());
+        criticalBrandAlerted.remove(player.getUniqueId());
         CompletableFuture<Classification> future = scanFutures.remove(player.getUniqueId());
         if (future != null) {
             future.cancel(false);
@@ -390,11 +399,25 @@ public final class AntiScopePlugin extends JavaPlugin implements Listener {
             stats.recordClassification(session.uuid(), session.name(), classification,
                     session.snapshot(currentTick()), now);
         }
+        String brandEvidenceKind = null;
+        for (Evidence item : classification.evidence()) {
+            if ("brand-cheat".equals(item.kind()) || "brand-unexpected".equals(item.kind())) {
+                brandEvidenceKind = item.kind();
+                break;
+            }
+        }
+        boolean criticalAlreadySent = false;
+        if (brandEvidenceKind != null) {
+            if (criticalBrandAlerted.add(session.uuid())) {
+                sendCriticalBrandAlert(session.name(), session.brand(), brandEvidenceKind);
+            }
+            criticalAlreadySent = true;
+        }
         AlertPolicy.Decision decision = alertPolicy.decide(classification, session.uuid(), now);
         if (decision.forward()) {
             grim.forward(session.uuid(), classification);
         }
-        if (decision.alert()) {
+        if (decision.alert() && !criticalAlreadySent) {
             alerts.incrementAndGet();
             if (!grim.suppressesNativeAlerts()) {
                 alert(session.name(), classification);
@@ -475,6 +498,75 @@ public final class AntiScopePlugin extends JavaPlugin implements Listener {
         if (online != null && online.isOnline()) {
             cacheFingerprint.probe(online, currentTick(), device -> onDevice(uuid, device));
         }
+    }
+
+    private void onBrandObserved(UUID uuid) {
+        if (!isEnabled()) {
+            return;
+        }
+        getServer().getScheduler().runTask(this, () -> checkBrandCritical(uuid));
+    }
+
+    /** Sends the critical brand alert as soon as the brand packet arrives, without waiting for probes. */
+    private void checkBrandCritical(UUID uuid) {
+        if (!isEnabled() || !config().enabled() || !config().probes().brand().enabled()) {
+            return;
+        }
+        Player player = Bukkit.getPlayer(uuid);
+        if (player == null || !player.isOnline()) {
+            return;
+        }
+        if (player.hasPermission("antiscope.bypass")) {
+            return;
+        }
+        if (config().evaluation().skipBedrock() && bedrock != null && bedrock.isBedrock(player)) {
+            return;
+        }
+        ClientSession session = sessions.get(uuid);
+        if (session == null) {
+            return;
+        }
+        String brand = session.brand();
+        BrandNormalizer.BrandVerdict verdict = brandVerdict(brand);
+        if (!verdict.critical()) {
+            return;
+        }
+        if (!criticalBrandAlerted.add(uuid)) {
+            return;
+        }
+        sendCriticalBrandAlert(player.getName(), brand,
+                verdict == BrandNormalizer.BrandVerdict.KNOWN_CHEAT ? "brand-cheat" : "brand-unexpected");
+    }
+
+    private BrandNormalizer.BrandVerdict brandVerdict(String brand) {
+        AntiScopeConfig.Brand rules = config().probes().brand();
+        return BrandNormalizer.verdict(brand, rules.strict(), rules.allow(), rules.cheat());
+    }
+
+    private void sendCriticalBrandAlert(String playerName, String brand, String evidenceKind) {
+        String key = "brand-cheat".equals(evidenceKind) ? "alert-critical-cheat" : "alert-critical-unexpected";
+        alerts.incrementAndGet();
+        if (grim != null && grim.suppressesNativeAlerts()) {
+            return;
+        }
+        String displayBrand = BrandNormalizer.display(brand);
+        if (config().alerts().console()) {
+            sendCritical(Bukkit.getConsoleSender(), key, playerName, displayBrand);
+        }
+        for (Player online : Bukkit.getOnlinePlayers()) {
+            if (online.hasPermission(config().alerts().permission())) {
+                sendCritical(online, key, playerName, displayBrand);
+            }
+        }
+    }
+
+    private void sendCritical(CommandSender recipient, String key, String playerName, String brand) {
+        Map<String, String> placeholders = new HashMap<>();
+        placeholders.put("player", playerName);
+        placeholders.put("brand", brand);
+        String label = messages.text(recipient, "class-CONFIRMED_CHEAT");
+        placeholders.put("class", label.isBlank() ? "CONFIRMED_CHEAT" : "CONFIRMED_CHEAT — " + label);
+        messages.send(recipient, key, placeholders);
     }
 
     private void alert(String playerName, Classification classification) {
@@ -621,7 +713,8 @@ public final class AntiScopePlugin extends JavaPlugin implements Listener {
         messages.reload();
         unregister(passiveToken);
         passiveListener = new PassiveListener(sessions, config().probes().brand().enabled(),
-                config().probes().knownPacks().enabled());
+                config().probes().knownPacks().enabled(), this::onBrandObserved);
+        criticalBrandAlerted.clear();
         passiveToken = PacketEvents.getAPI().getEventManager().registerListener(passiveListener, PacketListenerPriority.NORMAL);
         if (orchestrator != null) {
             for (Player player : Bukkit.getOnlinePlayers()) {
@@ -759,7 +852,8 @@ public final class AntiScopePlugin extends JavaPlugin implements Listener {
             if (session == null) {
                 return null;
             }
-            return ClientClassifier.classify(session.snapshot(currentTick()), keys, modPolicy);
+            return ClientClassifier.classify(session.snapshot(currentTick()), keys, modPolicy,
+                    BrandPolicy.from(config().probes().brand()));
         }
 
         @Override

@@ -8,6 +8,7 @@ import dev.serverdev.antiscope.keys.ModCategory;
 import dev.serverdev.antiscope.keys.ProbeKey;
 import dev.serverdev.antiscope.probe.KeyObservation;
 import dev.serverdev.antiscope.probe.SignalKind;
+import dev.serverdev.antiscope.probe.passive.BrandNormalizer;
 import dev.serverdev.antiscope.probe.passive.KnownPacks;
 import dev.serverdev.antiscope.session.PackState;
 import dev.serverdev.antiscope.session.SessionSnapshot;
@@ -279,5 +280,49 @@ class ClientClassifierTest {
         Classification result = ClientClassifier.classify(snapshot, KeyCatalog.builtIn());
         assertEquals(ClientClass.CLEAN, result.clientClass());
         assertTrue(result.mods().isEmpty());
+    }
+
+    @Test
+    void knownCheatBrandAloneIsConfirmedCheat() {
+        SessionSnapshot snapshot = snapshot(obs(), "CumClient", Set.of(), List.of(), PackState.NOT_USED);
+
+        Classification result = ClientClassifier.classify(snapshot, KeyCatalog.builtIn());
+
+        assertEquals(ClientClass.CONFIRMED_CHEAT, result.clientClass());
+        assertTrue(result.evidence().stream().anyMatch(e -> e.kind().equals("brand-cheat")
+                && e.detail().equals("CumClient")));
+    }
+
+    @Test
+    void unexpectedBrandAloneIsConfirmedCheat() {
+        SessionSnapshot snapshot = snapshot(obs(), "TotallyCustomClient", Set.of(), List.of(), PackState.NOT_USED);
+
+        Classification result = ClientClassifier.classify(snapshot, KeyCatalog.builtIn());
+
+        assertEquals(ClientClass.CONFIRMED_CHEAT, result.clientClass());
+        assertTrue(result.evidence().stream().anyMatch(e -> e.kind().equals("brand-unexpected")
+                && e.detail().equals("TotallyCustomClient")));
+    }
+
+    @Test
+    void vanillaAndLoaderBrandsStayClean() {
+        for (String brand : List.of("vanilla", "fabric", "forge", "neoforge", "quilt", "fml,forge")) {
+            SessionSnapshot snapshot = snapshot(obs(), brand, Set.of(), List.of(), PackState.NOT_USED);
+            Classification result = ClientClassifier.classify(snapshot, KeyCatalog.builtIn());
+            assertEquals(ClientClass.CLEAN, result.clientClass(), brand);
+        }
+    }
+
+    @Test
+    void nonStrictBrandPolicyOnlyFlagsCheatWords() {
+        BrandPolicy lenient = new BrandPolicy(false, BrandNormalizer.DEFAULT_ALLOWED,
+                BrandNormalizer.DEFAULT_CHEAT);
+        SessionSnapshot custom = snapshot(obs(), "TotallyCustomClient", Set.of(), List.of(), PackState.NOT_USED);
+        assertEquals(ClientClass.CLEAN, ClientClassifier.classify(custom, KeyCatalog.builtIn(),
+                ModPolicy.empty(), lenient).clientClass());
+
+        SessionSnapshot cheat = snapshot(obs(), "CumClient", Set.of(), List.of(), PackState.NOT_USED);
+        assertEquals(ClientClass.CONFIRMED_CHEAT, ClientClassifier.classify(cheat, KeyCatalog.builtIn(),
+                ModPolicy.empty(), lenient).clientClass());
     }
 }

@@ -153,3 +153,17 @@ Production deployed with AntiScope 2.2.0, `probes.pack.mode: SERVER`, matching `
 | Alert template | Production log for Crithel showed `MemorySection[path='alert', root='YamlConfiguration']` instead of the alert text: the bundled `messages.yml` declared both `alert` and `alert.console`, and the dotted key turned `alert` into a YAML section. `alert.console` (unused) removed; `Messages.rawString` accepts only plain strings; alert now shows player, class, score and mods on two lines |
 | Tab completion | `filterPrefix` lower-cases each option (names like `Crithel` matched `cr`/`C` before only with an empty argument); `status` completes online + stored player names like `stats` |
 | Production profile after relog | Crithel (survival, after `/antiscope reload` with `CREATIVE` removed from `skip-gamemodes`): `CONFIRMED_CHEAT`, score 10, mods `meteor-client, xaero-minimap`, 26 observations, `pack: LOADED` |
+
+## 2.3.0 immediate brand detection live validation
+
+Server: `testserver-ascope` (Paper 1.21.11, online-mode=false), AntiScope 2.3.0, PacketEvents
+2.15.1. Clients: mineflayer 4.39.1 bots with custom `brand` option (sends `minecraft:brand` after
+login). Tool: `tools/antiscope_brand_probe.js` (7 checks) and a probe-disabled duplicate check.
+
+| Check | Result |
+|---|---|
+| Cheat brand `CumClient` (bot `BrandCum`) | Log at login: `[AntiScope] CRITICAL BrandCum — known cheat client brand`, `brand: CumClient`, `class: CONFIRMED_CHEAT - cheat client`; `alerts` 0 -> 1 before the 40-tick join probe delay; no duplicate on the next tick |
+| Unexpected brand `TotallyCustomClient` (bot `BrandCustom`) | `[AntiScope] CRITICAL BrandCustom — unexpected client brand`; `alerts` 1 -> 2 |
+| Control brands `vanilla`, `fabric` | No critical alert, `alerts` unchanged |
+| Duplicate suppression + classification (sign/pack off, delay 5 ticks) | `BrandDup` with `CumClient`: exactly one `CRITICAL` log line; `/antiscope check BrandDup` shows `CONFIRMED_CHEAT` with `brand-cheat CumClient (weight 10)`; `/antiscope stats BrandDup` shows class `CONFIRMED_CHEAT`, detection `brand-cheat:CumClient x1` |
+| Unit tests | 191 green (`BrandNormalizerTest`, `ClientClassifierTest` brand-only cases, `ConfigLoaderTest` brand rules, `MessageCatalogTest` escaping and critical templates) |

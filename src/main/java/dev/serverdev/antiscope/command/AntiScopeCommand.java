@@ -5,6 +5,7 @@ import dev.serverdev.antiscope.eval.Classification;
 import dev.serverdev.antiscope.eval.Evidence;
 import dev.serverdev.antiscope.integration.BanDuration;
 import dev.serverdev.antiscope.policy.ModPolicy;
+import dev.serverdev.antiscope.probe.passive.BrandNormalizer;
 import dev.serverdev.antiscope.session.ClientSession;
 import dev.serverdev.antiscope.stats.AccountChain;
 import dev.serverdev.antiscope.stats.PlayerProfile;
@@ -127,13 +128,13 @@ public final class AntiScopeCommand implements CommandExecutor, TabCompleter {
         int knownPacks;
         int observations;
         if (session != null) {
-            brand = session.brand();
+            brand = BrandNormalizer.display(session.brand());
             pack = session.packState().name();
             channels = session.channels().size();
             knownPacks = session.knownPacks().modPacks().size();
             observations = session.observations().size();
         } else if (profile != null) {
-            brand = profile.brands.isEmpty() ? "-" : String.join(", ", profile.brands.keySet());
+            brand = joinBrands(profile.brands.keySet());
             pack = "-";
             channels = profile.channels.size();
             knownPacks = profile.knownPacks.size();
@@ -181,7 +182,7 @@ public final class AntiScopeCommand implements CommandExecutor, TabCompleter {
                 .filter(member -> !member.profile().uuid.equals(profile.uuid))
                 .toList();
         Collection<String> mods = profile.lastMods.isEmpty() ? profile.mods.keySet() : profile.lastMods;
-        String brand = profile.brands.isEmpty() ? "-" : String.join(", ", profile.brands.keySet());
+        String brand = joinBrands(profile.brands.keySet());
 
         Map<String, String> placeholders = new HashMap<>();
         placeholders.put("player", profile.name);
@@ -460,6 +461,18 @@ public final class AntiScopeCommand implements CommandExecutor, TabCompleter {
         String name = code == null || code.isBlank() ? "PENDING" : code;
         String label = plugin.messages().text(sender, "class-" + name);
         return label.isBlank() ? name : name + " — " + label;
+    }
+
+    private static String joinBrands(Collection<String> brands) {
+        if (brands == null || brands.isEmpty()) {
+            return "-";
+        }
+        return brands.stream()
+                .filter(brand -> brand != null && !brand.isBlank())
+                .map(BrandNormalizer::display)
+                .distinct()
+                .sorted(String.CASE_INSENSITIVE_ORDER)
+                .collect(Collectors.joining(", "));
     }
 
     private static String joinMods(Collection<String> mods) {

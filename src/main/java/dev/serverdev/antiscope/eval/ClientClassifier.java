@@ -8,6 +8,7 @@ import dev.serverdev.antiscope.keys.ProbeKey;
 import dev.serverdev.antiscope.probe.KeyObservation;
 import dev.serverdev.antiscope.probe.SignalKind;
 import dev.serverdev.antiscope.probe.passive.BrandNormalizer;
+import dev.serverdev.antiscope.probe.passive.BrandNormalizer.BrandVerdict;
 import dev.serverdev.antiscope.session.PackState;
 import dev.serverdev.antiscope.session.SessionSnapshot;
 
@@ -33,10 +34,18 @@ public final class ClientClassifier {
     }
 
     public static Classification classify(SessionSnapshot snapshot, KeyCatalog catalog) {
-        return classify(snapshot, catalog, ModPolicy.empty());
+        return classify(snapshot, catalog, ModPolicy.empty(), BrandPolicy.defaults());
     }
 
     public static Classification classify(SessionSnapshot snapshot, KeyCatalog catalog, ModPolicy policy) {
+        return classify(snapshot, catalog, policy, BrandPolicy.defaults());
+    }
+
+    public static Classification classify(SessionSnapshot snapshot, KeyCatalog catalog, ModPolicy policy,
+                                          BrandPolicy brandPolicy) {
+        if (brandPolicy == null) {
+            brandPolicy = BrandPolicy.defaults();
+        }
         List<Evidence> evidence = new ArrayList<>();
         Set<String> mods = new LinkedHashSet<>();
         Set<String> resolvedKeyIds = new LinkedHashSet<>();
@@ -128,9 +137,17 @@ public final class ClientClassifier {
         }
         boolean defenderEvasion = evasion || packSpoofed || signBlocked;
 
-        boolean brandAnomaly = brandAnomaly(snapshot);
-        if (brandAnomaly) {
-            evidence.add(new Evidence("brand", snapshot.brand(), 2));
+        BrandVerdict brandVerdict = BrandNormalizer.verdict(snapshot.brand(), brandPolicy.strict(),
+                brandPolicy.allow(), brandPolicy.cheat());
+        boolean brandCritical = brandVerdict.critical();
+        boolean brandAnomaly = !brandCritical && brandAnomaly(snapshot);
+        if (brandCritical) {
+            evidence.add(new Evidence(brandVerdict == BrandVerdict.KNOWN_CHEAT
+                    ? "brand-cheat" : "brand-unexpected",
+                    BrandNormalizer.display(snapshot.brand()), 10));
+            score += 10;
+        } else if (brandAnomaly) {
+            evidence.add(new Evidence("brand", BrandNormalizer.display(snapshot.brand()), 2));
             score += 2;
         }
         List<String> modPacks = snapshot.modPacks();
@@ -152,13 +169,15 @@ public final class ClientClassifier {
         }
 
         int independentSignals = resolvedKeyIds.size()
-                + (brandAnomaly ? 1 : 0)
+                + ((brandCritical || brandAnomaly) ? 1 : 0)
                 + (knownPackSignal ? 1 : 0)
                 + (channelSupport ? 1 : 0);
 
         ClientClass clientClass;
         if (defenderEvasion) {
             clientClass = ClientClass.EVASION;
+        } else if (brandCritical) {
+            clientClass = ClientClass.CONFIRMED_CHEAT;
         } else if (hackResolved && independentSignals >= 2) {
             clientClass = ClientClass.CONFIRMED_CHEAT;
         } else if (disallowedResolved) {

@@ -1,5 +1,33 @@
 # Changelog
 
+## 2.5.0
+
+* **Passive mod channels (`probes.mod-channels.enabled`, default `true`):** AntiScope now reads
+  client-to-server custom payloads of known mods without sending anything to the client.
+  * Simple Voice Chat: `voicechat:request_secret` yields mod `voicechat` with its compatibility
+    version (`compat=<int>`); `client_state`, `join_group`, `create_group`, `leave_group` mark the
+    mod without a version.
+  * A server-to-client-only SVC channel sent by the client (`voicechat:secret`, `state`, `states`,
+    `remove_state`, `add_group`, `remove_group`, `joined_group`, `add_category`, `remove_category`)
+    is a direction violation: evidence `channel-direction` (weight 10), class `CONFIRMED_CHEAT`
+    unless the result is `EVASION`. Legitimate SVC clients never send these.
+  * Emotecraft: `emotecraft:emote` and `emotecraft:stream` mark mod `emotecraft` with the protocol
+    version from the packet header (`protocol=<int>`).
+  * Unknown channels are ignored; no payload is stored. Passive mods participate in the `mods.yml`
+    whitelist/blacklist policy exactly like resolved keys (whitelisted mods are ignored completely;
+    blacklisted mods confirm `CONFIRMED_CHEAT`; strict whitelist escalates unlisted passive mods).
+  * Profiles gain `passiveMods` and `channelViolations`; observed mod channels are added to the
+    persistent channel statistics.
+* **Emotecraft sign-probe keys:** `key.emotecraft.fastchoose`, `key.emotecraft.stop` (keybinds) and
+  `key.category.emotecraft.keybinding` (translation) added as `UTILITY` keys.
+* **Research analysis:** `docs/research/ANALYSIS-2026-12-25.md` reviews the three new deep-research
+  reports against upstream sources (SVC 26.4, Emotes dev, OpSec-Enhanced, NeoForge advisories,
+  CVE-2026-114938) and records what is implemented, rejected or deferred.
+* **Tests/live:** 210 unit tests green (7 new `ModChannelsTest`, classifier/session/config/key
+  cases). Live on Paper 1.21.11 with mineflayer: SVC request version → `LIKELY_MOD`; Emotecraft
+  protocol version → `LIKELY_MOD`; C2S `voicechat:secret` → `CONFIRMED_CHEAT (12)` with
+  `channel-direction:voicechat:secret` and a server alert; unknown custom channel → `CLEAN`.
+
 ## 2.4.0
 
 * **Resource-pack download verification (`JOIN`/`MANUAL` mode):** every push now builds a fresh pack

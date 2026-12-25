@@ -178,7 +178,8 @@ public final class AntiScopePlugin extends JavaPlugin implements Listener {
         });
         signListener = new SignProbeListener(this, signService, this::onSignReply);
         passiveListener = new PassiveListener(sessions, config().probes().brand().enabled(),
-                config().probes().knownPacks().enabled(), this::onBrandObserved);
+                config().probes().knownPacks().enabled(), config().probes().modChannels().enabled(),
+                this::onBrandObserved);
         packShim = new PackShimService(this, sessions, config());
         anvil = new AnvilProbeService(this);
         orchestrator = new ProbeOrchestrator(config(), keys, new Transport(), this::onClassified,
@@ -713,7 +714,8 @@ public final class AntiScopePlugin extends JavaPlugin implements Listener {
         messages.reload();
         unregister(passiveToken);
         passiveListener = new PassiveListener(sessions, config().probes().brand().enabled(),
-                config().probes().knownPacks().enabled(), this::onBrandObserved);
+                config().probes().knownPacks().enabled(), config().probes().modChannels().enabled(),
+                this::onBrandObserved);
         criticalBrandAlerted.clear();
         passiveToken = PacketEvents.getAPI().getEventManager().registerListener(passiveListener, PacketListenerPriority.NORMAL);
         if (orchestrator != null) {
@@ -1000,6 +1002,9 @@ public final class AntiScopePlugin extends JavaPlugin implements Listener {
             json.append("  \"packDownloadMissing\": ").append(snapshot.packDownloadMissing()).append(",\n");
             json.append("  \"channels\": ").append(jsonArray(snapshot.channelList())).append(",\n");
             json.append("  \"knownPacks\": ").append(jsonArray(snapshot.modPacks())).append(",\n");
+            json.append("  \"passiveMods\": ").append(jsonArray(snapshot.passiveModList())).append(",\n");
+            json.append("  \"channelViolations\": ").append(jsonArray(
+                    snapshot.channelViolations().stream().sorted().toList())).append(",\n");
             json.append("  \"observations\": ");
             List<String> observations = snapshot.observations().values().stream()
                     .sorted(Comparator.comparing(o -> o.key().id()))

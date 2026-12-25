@@ -3,6 +3,7 @@ package dev.serverdev.antiscope.session;
 import dev.serverdev.antiscope.probe.KeyObservation;
 import dev.serverdev.antiscope.probe.SignalKind;
 import dev.serverdev.antiscope.probe.passive.KnownPacks;
+import dev.serverdev.antiscope.probe.passive.ModChannels;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -24,6 +25,8 @@ public final class ClientSession {
     private final long joinedAtTick;
     private final Set<String> channels = ConcurrentHashMap.newKeySet();
     private final Map<String, KeyObservation> observations = new ConcurrentHashMap<>();
+    private final Map<String, ModChannels.PassiveMod> passiveMods = new ConcurrentHashMap<>();
+    private final Set<String> channelViolations = ConcurrentHashMap.newKeySet();
     private volatile String brand = "unknown";
     private volatile KnownPacks knownPacks = KnownPacks.of(List.of());
     private volatile PackState pack = PackState.NOT_USED;
@@ -76,6 +79,36 @@ public final class ClientSession {
                 channels.remove(value);
             }
         }
+    }
+
+    /**
+     * Records a known mod payload seen on the wire. Version-bearing observations win over a plain
+     * channel sighting; a later sighting keeps the already known version.
+     */
+    public void recordPassiveMod(ModChannels.PassiveMod mod, boolean directionViolation) {
+        if (mod == null || mod.mod().isBlank() || mod.channel().isBlank()) {
+            return;
+        }
+        if (directionViolation) {
+            channelViolations.add(mod.channel());
+        }
+        passiveMods.merge(mod.mod(), mod, (current, incoming) -> {
+            if (incoming.version() != null) {
+                return incoming;
+            }
+            if (current.version() != null) {
+                return current;
+            }
+            return incoming;
+        });
+    }
+
+    public Map<String, ModChannels.PassiveMod> passiveMods() {
+        return Map.copyOf(passiveMods);
+    }
+
+    public Set<String> channelViolations() {
+        return Set.copyOf(channelViolations);
     }
 
     public KnownPacks knownPacks() {
@@ -142,7 +175,7 @@ public final class ClientSession {
     public SessionSnapshot snapshot(long nowTick) {
         return new SessionSnapshot(uuid, name, brand, channels, knownPacks,
                 new LinkedHashMap<>(observations), pack, joinedAtTick, nowTick, probedBatches,
-                packDownloadMissing);
+                packDownloadMissing, passiveMods, channelViolations);
     }
 
     public List<String> mods() {

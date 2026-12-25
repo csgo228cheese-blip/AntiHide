@@ -74,8 +74,8 @@ class ProbeOrchestratorTest {
         AntiScopeConfig.Evaluation evaluation = new AntiScopeConfig.Evaluation(40, 2, maxConcurrent, 16.0,
                 true, List.of("CREATIVE", "SPECTATOR"), 2);
         AntiScopeConfig.Probes probes = new AntiScopeConfig.Probes(sign, anvilConfig, base.probes().pack(),
-                base.probes().localhost(), base.probes().knownPacks(), base.probes().brand(),
-                base.probes().stealth());
+                base.probes().localhost(), base.probes().knownPacks(), base.probes().modChannels(),
+                base.probes().brand(), base.probes().stealth());
         return new AntiScopeConfig(true, evaluation, probes, base.fingerprint(), base.scoring(),
                 base.integrations(), base.alerts(), base.debug(), base.defender(), List.of());
     }

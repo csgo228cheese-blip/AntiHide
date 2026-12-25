@@ -418,6 +418,8 @@ public final class PlayerStatsStore implements AutoCloseable {
                     stat.count++;
                 }
                 profile.channels.addAll(snapshot.channels());
+                snapshot.passiveMods().values().forEach(mod -> profile.channels.add(mod.channel()));
+                profile.channels.addAll(snapshot.channelViolations());
                 profile.knownPacks.addAll(snapshot.modPacks());
                 profile.lastObservations.clear();
                 for (KeyObservation observation : snapshot.observations().values()) {
@@ -464,6 +466,8 @@ public final class PlayerStatsStore implements AutoCloseable {
                     trim(profile.brands, MAX_BRANDS, item -> item.lastSeen);
                 }
                 profile.channels.addAll(snapshot.channels());
+                snapshot.passiveMods().values().forEach(mod -> profile.channels.add(mod.channel()));
+                profile.channels.addAll(snapshot.channelViolations());
                 profile.knownPacks.addAll(snapshot.modPacks());
                 trim(profile.channels, MAX_CHANNELS);
                 trim(profile.knownPacks, MAX_PACKS);

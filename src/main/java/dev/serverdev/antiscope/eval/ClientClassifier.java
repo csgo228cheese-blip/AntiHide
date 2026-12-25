@@ -9,10 +9,12 @@ import dev.serverdev.antiscope.probe.KeyObservation;
 import dev.serverdev.antiscope.probe.SignalKind;
 import dev.serverdev.antiscope.probe.passive.BrandNormalizer;
 import dev.serverdev.antiscope.probe.passive.BrandNormalizer.BrandVerdict;
+import dev.serverdev.antiscope.probe.passive.ModChannels;
 import dev.serverdev.antiscope.session.PackState;
 import dev.serverdev.antiscope.session.SessionSnapshot;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -119,6 +121,30 @@ public final class ClientClassifier {
             }
         }
 
+        // A client that sends a server-to-client-only mod channel (for example voicechat:secret)
+        // is not running a legitimate implementation of that mod. Legitimate SVC clients only send
+        // request_secret, client_state and the group actions.
+        boolean channelViolation = !snapshot.channelViolations().isEmpty();
+        for (String channel : snapshot.channelViolations().stream().sorted().toList()) {
+            evidence.add(new Evidence("channel-direction", channel, 10));
+            score += 10;
+        }
+        // Payloads that only a specific mod sends are passive mod evidence, equal in role to a
+        // resolved translation key: whitelisted mods are skipped, blacklist/unlisted policy applies.
+        List<ModChannels.PassiveMod> passiveMods = snapshot.passiveMods().values().stream()
+                .sorted(Comparator.comparing(ModChannels.PassiveMod::mod))
+                .toList();
+        for (ModChannels.PassiveMod passive : passiveMods) {
+            if (policy.isWhitelisted(passive.mod())) {
+                continue;
+            }
+            mods.add(passive.mod());
+            String detail = passive.mod() + ":" + passive.channel()
+                    + (passive.version() == null ? "" : " " + passive.version());
+            evidence.add(new Evidence("passive-mod", detail, 2));
+            score += 2;
+        }
+
         boolean packLoaded = snapshot.pack() == PackState.LOADED;
         // With the shim pack actually applied, every translation probe of an absent mod must
         // answer with its AH_* shim value. No shim at all while the client claims LOADED means
@@ -183,7 +209,7 @@ public final class ClientClassifier {
         ClientClass clientClass;
         if (defenderEvasion) {
             clientClass = ClientClass.EVASION;
-        } else if (brandCritical) {
+        } else if (brandCritical || channelViolation) {
             clientClass = ClientClass.CONFIRMED_CHEAT;
         } else if (hackResolved && independentSignals >= 2) {
             clientClass = ClientClass.CONFIRMED_CHEAT;

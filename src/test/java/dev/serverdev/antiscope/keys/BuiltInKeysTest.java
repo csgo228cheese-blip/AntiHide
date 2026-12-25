@@ -24,6 +24,13 @@ class BuiltInKeysTest {
         assertTrue(keys.containsKey("descriptions.combat.aura"));
         assertTrue(keys.containsKey("key.freecam.toggle"));
         assertTrue(keys.containsKey("settings.antiXrayMode"));
+        assertTrue(keys.containsKey("key.emotecraft.fastchoose"));
+        assertTrue(keys.containsKey("key.emotecraft.stop"));
+        assertTrue(keys.containsKey("key.category.emotecraft.keybinding"));
+        assertEquals(ModCategory.UTILITY, keys.get("key.emotecraft.fastchoose").category());
+        assertEquals(KeyType.KEYBIND, keys.get("key.emotecraft.fastchoose").type());
+        assertEquals(KeyType.TRANSLATE, keys.get("key.category.emotecraft.keybinding").type());
+        assertTrue(keys.containsKey("key.push_to_talk"));
 
         ProbeKey meteor = keys.get("key.meteor-client.open-gui");
         assertEquals(ModCategory.HACK, meteor.category());

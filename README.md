@@ -43,21 +43,21 @@ standalone and only shares the PacketEvents runtime:
 mvn clean package
 ```
 
-The plugin is written to `target/AntiScope-2.4.0.jar`.
+The plugin is written to `target/AntiScope-2.5.0.jar`.
 
 ```bash
 mvn test
 ```
 
-195 unit tests covering NBT encoding for both protocol branches, batch/nonce matching, key parsing,
-the classifier and alert policy, brand rules, message catalogs, the pack builder (including the
-extraction-protected ZIP reader and per-push nonce), pack HTTP request accounting, mod
-whitelist/blacklist policy, the cache fingerprint state machine and device stores, the
-orchestrator state machine and the Grim bridge.
+210 unit tests covering NBT encoding for both protocol branches, batch/nonce matching, key parsing,
+the classifier and alert policy, brand rules, passive mod-channel payloads, message catalogs, the
+pack builder (including the extraction-protected ZIP reader and per-push nonce), pack HTTP request
+accounting, mod whitelist/blacklist policy, the cache fingerprint state machine and device stores,
+the orchestrator state machine and the Grim bridge.
 
 ## Install
 
-1. Put `packetevents-spigot-2.15.1.jar` and `AntiScope-2.4.0.jar` in `plugins/`.
+1. Put `packetevents-spigot-2.15.1.jar` and `AntiScope-2.5.0.jar` in `plugins/`.
 2. Restart the server. `plugins/AntiScope/config.yml`, `keys.yml`, `mods.yml` and `messages.yml` are
    created on first start.
 3. Give staff `antiscope.alerts`; the console receives alerts by default.
@@ -93,8 +93,12 @@ The player is probed once after `evaluation.join-delay-ticks`:
   that URL. `SUCCESSFULLY_LOADED` without a request marks the session with `defender:pack-not-downloaded`
   (a spoofed pack status such as Meteor ServerSpoof) and classifies it as `EVASION`; static `.zip`
   URLs and `SERVER` mode have no request accounting and skip that check.
-* **Passive signals** - `minecraft:brand`, `minecraft:register` channels and the configuration-phase
-  known packs. Vanilla, mod loaders (Fabric, Forge, NeoForge, Quilt, ...), `fml,forge` combinations
+* **Passive signals** - `minecraft:brand`, `minecraft:register` channels, the configuration-phase
+  known packs, and custom payloads of known mods (`probes.mod-channels.enabled`, on by default):
+  Simple Voice Chat `voicechat:request_secret` (mod + compatibility version), its other client
+  channels, Emotecraft `emotecraft:emote`/`stream` (mod + protocol version). A server-to-client-only
+  SVC channel sent by the client (for example `voicechat:secret`) is a direction violation and
+  classifies as `CONFIRMED_CHEAT`. Vanilla, mod loaders (Fabric, Forge, NeoForge, Quilt, ...), `fml,forge` combinations
   and well-known legitimate clients are expected brands. A known cheat brand (`CumClient`, `Wurst`,
   ...) or - with `probes.brand.strict: true` - any other non-empty brand (for example
   `TotallyCustomClient`) becomes `CONFIRMED_CHEAT` and raises a **critical alert immediately** when

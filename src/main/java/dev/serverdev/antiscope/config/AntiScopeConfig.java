@@ -35,7 +35,7 @@ public record AntiScopeConfig(
     }
 
     public record Probes(Sign sign, Anvil anvil, Pack pack, Localhost localhost, KnownPacks knownPacks,
-                         Brand brand, Stealth stealth) {
+                         ModChannels modChannels, Brand brand, Stealth stealth) {
     }
 
     public record Sign(
@@ -62,6 +62,9 @@ public record AntiScopeConfig(
     }
 
     public record KnownPacks(boolean enabled) {
+    }
+
+    public record ModChannels(boolean enabled) {
     }
 
     public record Brand(boolean enabled, boolean strict, List<String> allow, List<String> cheat) {

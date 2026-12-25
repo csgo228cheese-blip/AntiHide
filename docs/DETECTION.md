@@ -28,6 +28,8 @@ Brand and channel rules add evidence without any probe:
 | Lunar/Feather brand without its own channels | Contradiction. |
 | Known packs with a non-`minecraft` namespace | A mod added a built-in pack (1.21.11+). |
 | `pack` state `BYPASSED`/`FAILED` | The shim pack was declined, discarded or failed to load. |
+| `passive-mod:<mod>:<channel>` | A known mod's client-to-server payload was seen (`voicechat:request_secret` with `compat=<int>`, `voicechat:client_state`/group actions, `emotecraft:emote`/`stream` with `protocol=<int>`). |
+| `channel-direction:<channel>` | The client sent a channel registered server-to-client only (for example `voicechat:secret`). |
 
 ## Classes
 
@@ -37,12 +39,14 @@ Brand and channel rules add evidence without any probe:
 | `LIKELY_MOD` | Only neutral/utility keys resolved, or a single cheat key without a second signal | no | no | no |
 | `SUSPICIOUS` | No reply, blank line, bypassed pack, contradictory brand | yes (`scoring.alert-suspicious`) | no | no |
 | `CONFIRMED_MOD` | A `DISALLOWED` key resolved (freecam, xray, seedcracker, baritone, …) | yes | yes | no |
-| `CONFIRMED_CHEAT` | A `brand-cheat`/`brand-unexpected` brand, **or** a `HACK` key resolved **and** at least two independent signals | yes; a critical brand alert is sent immediately on the brand packet, before probes | yes | yes (opt-in) |
+| `CONFIRMED_CHEAT` | A `brand-cheat`/`brand-unexpected` brand, **or** a `channel-direction` violation, **or** a `HACK` key resolved **and** at least two independent signals | yes; a critical brand alert is sent immediately on the brand packet, before probes | yes | yes (opt-in) |
 | `EVASION` (pack request) | Pack state `LOADED` without an HTTP request for the unique per-push URL (`defender:pack-not-downloaded`) | yes | no | via `defender.mode` |
 | `EVASION` | Any `RAW_KEY`/`FILTERED_CONTROL` observation; or pack `LOADED` with translation replies but no `PACK_SHIM` (`defender:pack-spoofed`); or pack `LOADED` with no valid sign reply (`defender:sign-blocked`) | yes | no | via `defender.mode` (`KICK`/`BAN`) |
 
 Independent signals are: distinct resolved key ids, a brand anomaly or critical brand, a mod
-known-pack entry, and a mod channel registered by the same namespace as a resolved mod. A critical
+known-pack entry, and a mod channel registered by the same namespace as a resolved mod. A passive
+mod observation adds its mod to the detected mods set and policy checks (whitelist/blacklist), but
+does not count as an independent signal for completing a single hack key. A critical
 brand already confirms `CONFIRMED_CHEAT` on its own; its immediate alert is counted once per join
 and the later probe classification fills in mods/evidence without sending a duplicate alert.
 
@@ -71,6 +75,8 @@ Defender evidence:
 | `defender:pack-spoofed` / `pack-not-downloaded` / `sign-blocked` | 5 |
 | `brand-cheat` / `brand-unexpected` | 10 |
 | brand anomaly (spoof / contradiction) | 2 |
+| `channel-direction` (S2C-only channel sent by client) | 10 |
+| `passive-mod` (known mod payload) | 2 |
 | known mod pack | 2 |
 | mod channel registered | 2 |
 | pack bypass/failure | 2 |

@@ -1,7 +1,9 @@
 # Vectors
 
 Every vector AntiScope implements, how it is configured, and what it cannot see. The research behind
-each one (sources, packet captures, counter-measures) is in `docs/research/01-vectors.md` (Russian).
+the original vectors is in `docs/research/` (the original `01-vectors.md` was replaced by the three
+2026-12-25 reports); the critical review of the new reports and the implemented decisions are in
+`docs/research/ANALYSIS-2026-12-25.md` (Russian).
 
 ## 1. Sign probe (MC-265322) — on by default
 
@@ -86,6 +88,22 @@ vanilla "This server requires a custom resource pack" screen for a required pack
 silent only for players who have already accepted a server pack on that server (their client
 remembers it and answers ACCEPTED automatically). With `required: false` the prompt is skipped but
 the client silently ignores the push.
+
+## 3b. Passive mod channels — on by default
+
+`probes.mod-channels.enabled` (default `true`) inspects client-to-server custom payloads of known
+mods without sending anything to the client:
+
+| Channel | Mod / meaning |
+|---|---|
+| `voicechat:request_secret` | Simple Voice Chat; the 4-byte big-endian int is the compatibility version (`compat=<int>`). |
+| `voicechat:client_state`, `join_group`, `create_group`, `leave_group` | Simple Voice Chat, no version. |
+| `voicechat:secret`, `state`, `states`, `remove_state`, `add_group`, `remove_group`, `joined_group`, `add_category`, `remove_category` | Registered server-to-client only in SVC. A client sending one is a direction violation (`channel-direction`, weight 10, `CONFIRMED_CHEAT` unless `EVASION`). |
+| `emotecraft:emote`, `emotecraft:stream` | Emotecraft; the leading big-endian int is the protocol version (`protocol=<int>`, 8 on the current `dev` branch). |
+
+Passive mods are treated like resolved mods by `mods.yml` (whitelist skips them completely; blacklist
+confirms `CONFIRMED_CHEAT`; strict whitelist escalates unlisted ones). Unknown channels are ignored
+and no payload bytes are stored. Profiles contain `passiveMods` and `channelViolations`.
 
 ## 4. Brand, channels, known packs — passive, on by default
 

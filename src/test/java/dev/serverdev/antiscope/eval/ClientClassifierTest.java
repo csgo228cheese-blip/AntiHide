@@ -10,6 +10,7 @@ import dev.serverdev.antiscope.probe.KeyObservation;
 import dev.serverdev.antiscope.probe.SignalKind;
 import dev.serverdev.antiscope.probe.passive.BrandNormalizer;
 import dev.serverdev.antiscope.probe.passive.KnownPacks;
+import dev.serverdev.antiscope.probe.passive.ModChannels;
 import dev.serverdev.antiscope.session.PackState;
 import dev.serverdev.antiscope.session.SessionSnapshot;
 import org.junit.jupiter.api.Test;
@@ -46,6 +47,19 @@ class ClientClassifierTest {
                 .toList());
         return new SessionSnapshot(UUID.randomUUID(), "Steve", brand, channels, packs,
                 observations, pack, 0, 100, 1);
+    }
+
+    private static SessionSnapshot withPassive(SessionSnapshot base,
+                                               Map<String, ModChannels.PassiveMod> passiveMods,
+                                               Set<String> channelViolations) {
+        return new SessionSnapshot(base.uuid(), base.name(), base.brand(), base.channels(),
+                base.knownPacks(), base.observations(), base.pack(), base.joinedAtTick(), base.nowTick(),
+                base.probedBatches(), base.packDownloadMissing(), passiveMods, channelViolations);
+    }
+
+    private static ModChannels.PassiveMod passiveVoicechat() {
+        return new ModChannels.PassiveMod(ModChannels.VOICECHAT, "Simple Voice Chat", "compat=28",
+                "voicechat:request_secret");
     }
 
     private static Map<String, KeyObservation> obs(KeyObservation... observations) {
@@ -353,5 +367,101 @@ class ClientClassifierTest {
         SessionSnapshot cheat = snapshot(obs(), "CumClient", Set.of(), List.of(), PackState.NOT_USED);
         assertEquals(ClientClass.CONFIRMED_CHEAT, ClientClassifier.classify(cheat, KeyCatalog.builtIn(),
                 ModPolicy.empty(), lenient).clientClass());
+    }
+
+    @Test
+    void passiveModIsLikelyModWithVersionEvidence() {
+        SessionSnapshot base = snapshot(obs(), "vanilla", Set.of(), List.of(), PackState.NOT_USED);
+        SessionSnapshot snapshot = withPassive(base,
+                Map.of(ModChannels.VOICECHAT, passiveVoicechat()), Set.of());
+
+        Classification result = ClientClassifier.classify(snapshot, KeyCatalog.builtIn());
+
+        assertEquals(ClientClass.LIKELY_MOD, result.clientClass());
+        assertTrue(result.mods().contains(ModChannels.VOICECHAT));
+        assertTrue(result.evidence().stream().anyMatch(e -> e.kind().equals("passive-mod")
+                && e.detail().contains("voicechat:request_secret")
+                && e.detail().contains("compat=28")));
+    }
+
+    @Test
+    void whitelistedPassiveModIsIgnored() {
+        SessionSnapshot base = snapshot(obs(), "vanilla", Set.of(), List.of(), PackState.NOT_USED);
+        SessionSnapshot snapshot = withPassive(base,
+                Map.of(ModChannels.VOICECHAT, passiveVoicechat()), Set.of());
+        ModPolicy policy = ModPolicy.empty().withWhitelistEnabled(true).addWhitelist(ModChannels.VOICECHAT);
+
+        Classification result = ClientClassifier.classify(snapshot, KeyCatalog.builtIn(), policy);
+
+        assertEquals(ClientClass.CLEAN, result.clientClass());
+        assertTrue(result.mods().isEmpty());
+        assertTrue(result.evidence().stream().noneMatch(e -> e.kind().equals("passive-mod")));
+    }
+
+    @Test
+    void unlistedPassiveModViolatesStrictWhitelist() {
+        SessionSnapshot base = snapshot(obs(), "vanilla", Set.of(), List.of(), PackState.NOT_USED);
+        SessionSnapshot snapshot = withPassive(base,
+                Map.of(ModChannels.VOICECHAT, passiveVoicechat()), Set.of());
+        ModPolicy policy = ModPolicy.empty().withWhitelistEnabled(true).addWhitelist("sodium");
+
+        Classification result = ClientClassifier.classify(snapshot, KeyCatalog.builtIn(), policy);
+
+        assertEquals(ClientClass.CONFIRMED_MOD, result.clientClass());
+        assertTrue(result.evidence().stream().anyMatch(e -> e.kind().equals("not-whitelisted")
+                && e.detail().equals(ModChannels.VOICECHAT)));
+    }
+
+    @Test
+    void blacklistedPassiveModConfirmsCheat() {
+        SessionSnapshot base = snapshot(obs(), "vanilla", Set.of(), List.of(), PackState.NOT_USED);
+        SessionSnapshot snapshot = withPassive(base,
+                Map.of(ModChannels.VOICECHAT, passiveVoicechat()), Set.of());
+        ModPolicy policy = ModPolicy.empty().addBlacklist(ModChannels.VOICECHAT,
+                ModPolicy.Action.BAN, "", "voice chat is banned");
+
+        Classification result = ClientClassifier.classify(snapshot, KeyCatalog.builtIn(), policy);
+
+        assertEquals(ClientClass.CONFIRMED_CHEAT, result.clientClass());
+        assertTrue(result.evidence().stream().anyMatch(e -> e.kind().equals("blacklist")
+                && e.detail().equals(ModChannels.VOICECHAT)));
+    }
+
+    @Test
+    void serverOnlyChannelSentByClientConfirmsCheat() {
+        SessionSnapshot base = snapshot(obs(), "vanilla", Set.of(), List.of(), PackState.NOT_USED);
+        SessionSnapshot snapshot = withPassive(base, Map.of(),
+                Set.of("voicechat:secret"));
+
+        Classification result = ClientClassifier.classify(snapshot, KeyCatalog.builtIn());
+
+        assertEquals(ClientClass.CONFIRMED_CHEAT, result.clientClass());
+        assertTrue(result.evidence().stream().anyMatch(e -> e.kind().equals("channel-direction")
+                && e.detail().equals("voicechat:secret")));
+    }
+
+    @Test
+    void translationFilterOutranksChannelViolation() {
+        SessionSnapshot base = snapshot(obs(
+                new KeyObservation(METEOR, SignalKind.RAW_KEY, "key.meteor-client.open-gui", 10)),
+                "vanilla", Set.of(), List.of(), PackState.NOT_USED);
+        SessionSnapshot snapshot = withPassive(base, Map.of(), Set.of("voicechat:secret"));
+
+        assertEquals(ClientClass.EVASION, ClientClassifier.classify(snapshot, KeyCatalog.builtIn()).clientClass());
+    }
+
+    @Test
+    void passiveUtilityModDoesNotCompleteASingleHackKey() {
+        SessionSnapshot base = snapshot(obs(
+                new KeyObservation(METEOR, SignalKind.RESOLVED, "Right Shift", 10)),
+                "vanilla", Set.of(), List.of(), PackState.NOT_USED);
+        SessionSnapshot snapshot = withPassive(base,
+                Map.of(ModChannels.VOICECHAT, passiveVoicechat()), Set.of());
+
+        Classification result = ClientClassifier.classify(snapshot, KeyCatalog.builtIn());
+
+        assertTrue(result.clientClass() != ClientClass.CONFIRMED_CHEAT);
+        assertTrue(result.mods().contains("meteor-client"));
+        assertTrue(result.mods().contains(ModChannels.VOICECHAT));
     }
 }

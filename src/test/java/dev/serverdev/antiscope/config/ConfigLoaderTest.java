@@ -18,6 +18,7 @@ class ConfigLoaderTest {
         assertTrue(config.enabled());
         assertTrue(config.probes().sign().enabled());
         assertTrue(config.probes().sign().onJoin());
+        assertTrue(config.probes().modChannels().enabled());
         assertEquals(3, config.probes().sign().keysPerSign());
         assertEquals(120, config.probes().sign().timeoutTicks());
         assertEquals("key.forward", config.probes().sign().controlKey());
@@ -59,6 +60,10 @@ class ConfigLoaderTest {
         assertFalse(custom.probes().brand().strict());
         assertEquals(List.of("myclient"), custom.probes().brand().allow());
         assertEquals(List.of("evilbrand"), custom.probes().brand().cheat());
+
+        YamlConfiguration channels = new YamlConfiguration();
+        channels.set("probes.mod-channels.enabled", false);
+        assertFalse(ConfigLoader.load(channels).probes().modChannels().enabled());
     }
 
     @Test

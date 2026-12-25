@@ -29,17 +29,15 @@ public final class PassiveListener implements PacketListener {
     private final SessionRegistry sessions;
     private final boolean collectBrand;
     private final boolean collectKnownPacks;
+    private final boolean collectModChannels;
     private final Consumer<UUID> brandObserver;
 
-    public PassiveListener(SessionRegistry sessions, boolean collectBrand, boolean collectKnownPacks) {
-        this(sessions, collectBrand, collectKnownPacks, null);
-    }
-
     public PassiveListener(SessionRegistry sessions, boolean collectBrand, boolean collectKnownPacks,
-                           Consumer<UUID> brandObserver) {
+                           boolean collectModChannels, Consumer<UUID> brandObserver) {
         this.sessions = sessions;
         this.collectBrand = collectBrand;
         this.collectKnownPacks = collectKnownPacks;
+        this.collectModChannels = collectModChannels;
         this.brandObserver = brandObserver;
     }
 
@@ -80,7 +78,12 @@ public final class PassiveListener implements PacketListener {
             case REGISTER_CHANNEL -> session.addChannels(ChannelPayload.parseRegister(data));
             case UNREGISTER_CHANNEL -> session.removeChannels(ChannelPayload.parseRegister(data));
             default -> {
-                // Third-party channels are not needed: the registry above lists them all.
+                if (collectModChannels) {
+                    ModChannels.Detection detection = ModChannels.analyze(channel, data);
+                    if (detection != null) {
+                        session.recordPassiveMod(detection.mod(), detection.directionViolation());
+                    }
+                }
             }
         }
     }

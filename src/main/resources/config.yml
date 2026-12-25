@@ -157,6 +157,14 @@ probes:
   known-packs:
     enabled: true
 
+  # Read client-to-server custom payloads of known mods and the protocol
+  # version they carry (Simple Voice Chat voicechat:request_secret,
+  # Emotecraft emotecraft:emote / stream). A channel registered server-to-client
+  # only (for example voicechat:secret) sent by the client is an exploit /
+  # modified-client signal. Passive: nothing is sent to the client.
+  mod-channels:
+    enabled: true
+
   # Read minecraft:brand and minecraft:register. Cheap, always on.
   # Vanilla and mod loaders are expected brands. A brand that is not in `allow` (for
   # example "CumClient") is classified CONFIRMED_CHEAT and raises its critical alert

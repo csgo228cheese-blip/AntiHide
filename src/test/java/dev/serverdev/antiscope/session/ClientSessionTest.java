@@ -6,6 +6,7 @@ import dev.serverdev.antiscope.keys.ModCategory;
 import dev.serverdev.antiscope.keys.ProbeKey;
 import dev.serverdev.antiscope.probe.KeyObservation;
 import dev.serverdev.antiscope.probe.SignalKind;
+import dev.serverdev.antiscope.probe.passive.ModChannels;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -96,5 +97,26 @@ class ClientSessionTest {
         assertEquals(1, observations.size());
         assertEquals(PackState.LOADED, session.snapshot().pack());
         assertEquals(List.of(), session.snapshot().modPacks());
+    }
+
+    @Test
+    void passiveModKeepsVersionAndRecordsDirectionViolations() {
+        ClientSession session = new ClientSession(UUID.randomUUID(), "Alex", 10);
+        session.recordPassiveMod(new ModChannels.PassiveMod(ModChannels.VOICECHAT,
+                "Simple Voice Chat", "compat=28", "voicechat:request_secret"), false);
+        session.recordPassiveMod(new ModChannels.PassiveMod(ModChannels.VOICECHAT,
+                "Simple Voice Chat", null, "voicechat:client_state"), false);
+        session.recordPassiveMod(new ModChannels.PassiveMod(ModChannels.VOICECHAT,
+                "Simple Voice Chat", null, "voicechat:secret"), true);
+
+        SessionSnapshot snapshot = session.snapshot();
+
+        assertEquals("compat=28", snapshot.passiveMods().get(ModChannels.VOICECHAT).version());
+        assertEquals(Set.of("voicechat:secret"), snapshot.channelViolations());
+        assertEquals(List.of("voicechat@compat=28:voicechat:request_secret"), snapshot.passiveModList());
+        assertThrows(UnsupportedOperationException.class,
+                () -> snapshot.channelViolations().add("x"));
+        assertThrows(UnsupportedOperationException.class,
+                () -> snapshot.passiveMods().clear());
     }
 }

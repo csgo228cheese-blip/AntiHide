@@ -138,6 +138,8 @@ public final class ConfigLoader {
 
         AntiScopeConfig.KnownPacks knownPacks = new AntiScopeConfig.KnownPacks(
                 section(probes, "known-packs").getBoolean("enabled", true));
+        AntiScopeConfig.ModChannels modChannels = new AntiScopeConfig.ModChannels(
+                section(probes, "mod-channels").getBoolean("enabled", true));
         ConfigurationSection brandSec = section(probes, "brand");
         AntiScopeConfig.Brand brand = new AntiScopeConfig.Brand(
                 brandSec.getBoolean("enabled", true),
@@ -232,7 +234,7 @@ public final class ConfigLoader {
                 defenderSec.getBoolean("pack-bypass", true));
 
         return new AntiScopeConfig(enabled, evaluation,
-                new AntiScopeConfig.Probes(sign, anvil, pack, localhost, knownPacks, brand, stealth),
+                new AntiScopeConfig.Probes(sign, anvil, pack, localhost, knownPacks, modChannels, brand, stealth),
                 fingerprint, scoring, integrations, alerts, debug, defender, warnings);
     }
 

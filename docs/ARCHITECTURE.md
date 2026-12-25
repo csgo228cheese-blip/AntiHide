@@ -41,7 +41,7 @@ AnvilProbeService ─► cancel + runTask ──────► ProbeOrchestrato
 | `probe/pack/PackReplyClassifier` | Re-interprets sign replies while the pack is loaded (`PACK_SHIM` vs `PACK_LABEL` vs `RAW_KEY`). |
 | `probe/pack/LocalhostPackProbe` | Pure logic of the localhost URL probe (LiquidBounce). |
 | `fingerprint/CacheFingerprint` | Pure bit-mask logic of the cache fingerprint. |
-| `probe/passive/*` | Brand normalisation, `minecraft:register` parsing, known packs. |
+| `probe/passive/*` | Brand normalisation, `minecraft:register` parsing, known packs, known mod custom payloads (`ModChannels`: SVC/Emotecraft versions and S2C-only direction violations). |
 | `eval/ClientClassifier` | Pure classification into `CLEAN … CONFIRMED_CHEAT / EVASION`. |
 | `eval/AlertPolicy` | What a class may do (alert / forward / punish), cooldown. |
 | `integration/GrimBridge` | Reflection bridge to AntiCheat's `ExternalCheckApi`. |
